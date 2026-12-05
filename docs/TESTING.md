@@ -19,7 +19,7 @@ The suite is layered so a failure points at one boundary:
 There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
 with an injected clock and a fetch stub so results are deterministic and offline.
 
-## 2. Inventory (227 tests, 760 assertions)
+## 2. Inventory (228 tests, 761 assertions)
 
 | Suite | Tests | Representative cases |
 |---|---:|---|
@@ -49,7 +49,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
-bun test             → 227 pass, 0 fail (19 files, 760 assertions, ~14 s)
+bun test             → 228 pass, 0 fail (19 files, 761 assertions, ~14 s)
 bun run build        → success (client 193 kB JS / 17.6 kB CSS, gzip 61 kB / 4.2 kB)
 bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
 live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
