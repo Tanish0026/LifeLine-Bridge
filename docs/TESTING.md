@@ -1,0 +1,121 @@
+# Testing strategy and results
+
+## 1. Approach
+
+The suite is layered so a failure points at one boundary:
+
+| Layer | Tool | What it proves |
+|---|---|---|
+| Unit | `bun test` | Priority maths, extraction heuristics, sanitisation, verification rules, password/session primitives, image sniffing |
+| Contract | Zod + unit | Model output and client payloads cannot enter the domain malformed |
+| Integration (API) | Hono `app.fetch` + in-memory SQLite | Real routes, middleware, SQL, cookies, CSRF, rate limits — no network, no port |
+| End-to-end smoke | `scripts/smoke.ts` against a running server | Built client + HTTP + cookie/CSRF + full coordinator journey |
+| Accessibility | axe-core on server-rendered DOM | No serious/critical WCAG A/AA violations in key screens |
+| Static types | `tsc --noEmit` (strict) | Type safety across client, server, scripts and tests |
+| Static analysis | ESLint 9 (type-aware, React hooks, jsx-a11y) | Floating promises, misused JSX handlers, hook misuse, accessibility and unsafe-pattern regressions; zero warnings allowed |
+| Build | `vite build` | The client actually compiles and bundles |
+| CI | GitHub Actions | Audit → lint → typecheck → coverage-reporting tests → build → live smoke journey on every push and pull request |
+
+There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
+with an injected clock and a fetch stub so results are deterministic and offline.
+
+## 2. Inventory (227 tests, 760 assertions)
+
+| Suite | Tests | Representative cases |
+|---|---:|---|
+| `tests/api.test.ts` | 31 | auth/401/403, CSRF, foreign origin, intake validation, markup neutralisation, corroboration end-to-end, pagination, filtering, SQL-injection attempt, metrics, approve → dispatch, cross-incident IDOR, operator verification, signals auth, rate limiting, oversized body, generic 500, bare `/api` JSON 404 |
+| `tests/verification.test.ts` | 16 | area token matching, completeness pass/warn/fail, photo-only report stays unverified, unverified without independent source, signal corroboration, live rainfall pass, dry-weather caution, all-clear contradiction, duplicate severity warning, unavailable weather, confidence/status derivation, only explicit counter-evidence is conflicting |
+| `tests/api-edge.test.ts` | 33 | malformed bodies, login throttling, re-analysis, action completion and blocking, photo intake (PNG/WebP/mismatch), provider outages (Gemini and weather), corrupt JSON columns, pagination/audit/signal boundaries, duplicate detection, metrics windows |
+| `tests/auth-service.test.ts` | 9 | bootstrap idempotency and email normalisation, distinct session tokens, expiry boundary, revocation, expired-session purge |
+| `tests/config.test.ts` | 19 | environment defaults, production cookie/HSTS config, boolean/port/rate-limit/seed/origin parsing, invalid values fail fast, log-level validation |
+| `tests/db.test.ts` | 12 | idempotent migration, schema tables, reset, foreign keys, unique emails, JSON degradation, LIKE escaping, repository metrics and ordering, audit integrity tolerance |
+| `tests/client-lib.test.ts` | 15 | relative/absolute formatting, confidence clamping, label and tone mapping, per-route document titles, CSRF-aware fetch, error envelope mapping, 401 handling, network failure propagation |
+| `tests/dispatch.test.ts` | 6 | outbound dispatch signing, disabled default, non-2xx, transport failure |
+| `tests/security.test.ts` | 18 | PBKDF2 hashing and wrong-password rejection, malformed/tampered hashes fail closed, session hashing at rest, cookie attributes, cookie parsing (including malformed percent-encoding), rate-limiter budget recovery and bounded bucket map, image magic bytes, MIME allow-list, decoded-size limit, empty payload |
+| `tests/gemini.test.ts` | 8 | provider transport: key in a header (not the URL), response schema/temperature, image inline data, retry on 503, no retry on 400, safety block, non-JSON response, empty candidate |
+| `tests/weather.test.ts` | 4 | snapshot parsing, disabled no-op, cache TTL, failure and malformed-response degradation |
+| `tests/live-signals.test.ts` | 8 | XML entity/item parsing and limits, GDACS + TfL mapping, provider errors, cross-feed dedupe, failing-feed isolation, disabled no-op, sync route auth/CSRF |
+| `tests/hardening.test.ts` | 3 | per-account login throttle across changing IPs, independent account budgets, per-operator mutation budget |
+| `tests/static-assets.test.ts` | 6 | SPA shell, immutable hashed assets, missing-asset 404, navigation fallback, encoded traversal refusal, missing build directory |
+| `tests/extractor.test.ts` | 13 | Gemini disabled without key, key in header not URL, structured-output request, retry once on 500, no retry on 400, safety block/non-JSON handling, photo inline data, engine selection, schema-invalid fallback, provider-error fallback, prompt sanitisation, prompt-injection instruction, unknown headcount nullable in the response schema |
+| `tests/heuristic.test.ts` | 10 | messy flood report, medical emergency, unknown facts stay unknown, traffic/fire/utility classification, count parsing (numeric/word/"family of"), markup stripping, photo-only placeholder, normalisation |
+| `tests/priority.test.ts` | 6 | band boundaries, log scale cap, S1 for critical life threat, conflicting evidence penalty, factor sum, unknown headcount |
+| `tests/sanitize.test.ts` | 5 | whitespace, control characters/markup, length ceiling, PII redaction, ordinary numbers preserved |
+| `tests/a11y.test.tsx` | 5 | axe scans of login, intake, queue card, action controls, verification panel |
+
+## 3. Results
+
+```
+bun run format:check → All matched files use Prettier code style
+bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
+bun run typecheck    → 0 errors
+bun test             → 227 pass, 0 fail (19 files, 760 assertions, ~14 s)
+bun run build        → success (client 193 kB JS / 17.6 kB CSS, gzip 61 kB / 4.2 kB)
+bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
+live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
+live connector sync  → 30 signals inserted (15 GDACS, 15 TfL); a Jakarta flood report then corroborated by GDACS
+```
+
+`.github/workflows/ci.yml` runs the audit, lint, typecheck, tests and build on GitHub-hosted runners (Bun pinned to 1.4.2) for every push
+to `main` and every pull request.
+
+Coverage (`bun test --coverage`): **90.9% lines / 84.9% functions** across `src`, `client` and `scripts`. Core server
+modules are at or near 100% lines (`intake.ts`, `heuristic.ts`, `extractor.ts`, `prompt.ts`, `session.ts`,
+`validate.ts`, `audit.repository.ts`, `actions.repository.ts`, `security.ts`, `live-signals.ts` at 99.1%, `gemini.ts` at
+100%). The weakest areas remain the React pages (exercised by build, component-level axe scans and the live smoke
+journey rather than interaction tests) and branches that require a real browser (Web Speech, file picker).
+
+## 4. Failures found and fixed during development
+
+The suite is not decorative — these were genuine defects it exposed:
+
+1. **SPA responses had no CSP or security headers.** Middleware set headers through Hono's prepared headers, which are
+   dropped when a handler returns a raw `Response`. Found by the smoke test; fixed by applying headers to the final
+   response object. Re-verified with `curl -I` and the smoke run.
+2. **Flood reports were classified as “other”.** The lexicon missed phrasings like “water is rising” and “water
+   entering homes”. Found by the heuristic and API suites; patterns extended and re-run.
+3. **A 12-digit national ID was reported as a phone number**, so the identifier redaction never applied. Fixed by
+   ordering the identifier rule before the phone rule.
+4. **Two reports of the same event with different severities were marked “conflicting”.** That is scale uncertainty,
+   not a contradiction, and would have downgraded real incidents. Rule changed to a warning; unit and API tests
+   updated and re-run.
+5. **`/api/unknown` returned the SPA HTML with a 200** because the catch-all matched before the API 404. Found by
+   the API suite; an explicit `/api/*` JSON 404 was added.
+6. **`client/` was never in the TypeScript project** (only pulled in transitively by tests), so parts of the UI were
+   not typechecked. Found by enabling ESLint's project service; `client` was added to `tsconfig.json` and the whole UI
+   typechecks clean.
+7. **Three pages triggered cascading renders** (`react-hooks/set-state-in-effect`) by calling `setState('loading')`
+   inside an effect. Loading is now derived from the request key, and fetches only set state in promise callbacks —
+   no rule suppression. Lint and the live UI were both re-verified.
+8. **A control-character regex and a misleading character class** were replaced with explicit code-point filters and
+   Unicode property escapes (`\p{L}\p{N}`) rather than silencing the rules.
+9. **A photo-only report was labelled “conflicting”** because any failed check counted as a contradiction. Missing
+   facts are uncertainty, not counter-evidence: only a failing corroboration check can now produce `conflicting`, and
+   completeness failure yields `unverified`. Found while reading the live queue; covered by a unit test and confirmed
+   by re-analysing the stored incident through the API (`conflicting` → `unverified`).
+
+## 5. Interpretation notes
+
+- `vitest`/`jest` are not used: Bun's runner covers every layer here with less configuration.
+- The accessibility scan is component-level (jsdom-like DOM via happy-dom). It catches labelling, role, contrast-token
+  and heading problems but cannot replace a manual screen-reader pass — that remains a documented gap.
+- The Gemini client is tested against a stubbed transport so the suite runs without credentials. The live path was
+  verified manually once against the real API (`gemini-3.5-flash-lite`) on 2026-12-04: a Hinglish flood report stored
+  `engine: gemini`, `engineNote: null`; the 2.5 model family is retired for new keys, so that verification is also why
+  the default model moved to 3.5.
+- Weather tests use injected snapshots; the live Open-Meteo call was verified manually through the running server
+  (real `0.0 mm/h, 15 km/h, 27 °C` returned for Chennai).
+
+## 6. How to run
+
+```bash
+bun install
+bun run typecheck
+bun test
+bun test --coverage
+bun run build
+bun run seed && bun run start   # in one terminal
+bun run test:smoke              # in another
+```
+
+`test:smoke` accepts `BASE_URL`, `SMOKE_EMAIL` and `SMOKE_PASSWORD`.

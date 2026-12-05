@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+data/
+.freebuff/
+.github/
+docs/
+README.md
+bun.lock
+package-lock.json
+.env
+.env.*

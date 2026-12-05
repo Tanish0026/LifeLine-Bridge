@@ -1,0 +1,49 @@
+/**
+ * Bun SQLite adapter.
+ *
+ * Implements the same async `Db` interface as the D1 adapter so the test suite,
+ * local scripts and the Bun server exercise the exact same repositories and
+ * migrations as the Cloudflare Worker. The Worker bundle never imports this
+ * module (it uses D1), so `bun:sqlite` stays out of the Workers bundle.
+ */
+import { Database, type SQLQueryBindings } from 'bun:sqlite';
+import type { Db, DbStatement } from './client';
+
+class SqliteStatement<T> implements DbStatement<T> {
+  constructor(
+    private readonly database: Database,
+    private readonly sql: string,
+  ) {}
+
+  get(...params: unknown[]): Promise<T | null> {
+    const row = this.database.query(this.sql).get(...(params as unknown as SQLQueryBindings[])) as T | null;
+    return Promise.resolve(row ?? null);
+  }
+
+  all(...params: unknown[]): Promise<T[]> {
+    return Promise.resolve(this.database.query(this.sql).all(...(params as unknown as SQLQueryBindings[])) as T[]);
+  }
+
+  run(...params: unknown[]): Promise<{ changes: number; lastInsertRowid: number }> {
+    const result = this.database.query(this.sql).run(...(params as unknown as SQLQueryBindings[]));
+    return Promise.resolve({ changes: result.changes, lastInsertRowid: Number(result.lastInsertRowid) });
+  }
+}
+
+class SqliteDb implements Db {
+  constructor(private readonly database: Database) {}
+
+  query<T = unknown>(sql: string): DbStatement<T> {
+    return new SqliteStatement<T>(this.database, sql);
+  }
+
+  close(): void {
+    this.database.close();
+  }
+}
+
+export function openSqliteDatabase(path: string): Db {
+  const database = new Database(path);
+  database.exec('PRAGMA foreign_keys = ON');
+  return new SqliteDb(database);
+}

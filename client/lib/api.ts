@@ -1,0 +1,132 @@
+import type { IntakeSource } from '../../src/shared/constants';
+import type {
+  ActionRecord,
+  AuditEntry,
+  AuthSessionResponse,
+  IncidentDetail,
+  IncidentPage,
+  IntakeReceipt,
+  LiveSyncReport,
+  MetricsResponse,
+  SignalInput,
+  SignalRecord,
+} from '../../src/shared/schemas';
+
+/** What the intake form sends; the server re-validates every field. */
+export interface ReportDraft {
+  text: string;
+  sourceType: IntakeSource;
+  language: string;
+  photo?: { mimeType: string; dataBase64: string };
+}
+
+/** Typed, CSRF-aware client for the console API. */
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+let csrfToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token;
+}
+
+export function onUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH';
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (options.body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;
+
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+
+  const text = await response.text();
+  const payload = text ? parseJson(text) : null;
+
+  if (!response.ok) {
+    const error = (payload as { error?: { message?: string; code?: string; fields?: Record<string, string> } } | null)
+      ?.error;
+    if (response.status === 401) unauthorizedHandler?.();
+    throw new ApiError(
+      error?.message ?? `Request failed with status ${response.status}`,
+      response.status,
+      error?.code ?? 'request_failed',
+      error?.fields ?? {},
+    );
+  }
+
+  return payload as T;
+}
+
+export const api = {
+  login: (email: string, password: string) =>
+    apiRequest<AuthSessionResponse>('/auth/login', { method: 'POST', body: { email, password } }),
+  logout: () => apiRequest<{ ok: true }>('/auth/logout', { method: 'POST' }),
+  me: () => apiRequest<AuthSessionResponse>('/auth/me'),
+  metrics: () => apiRequest<MetricsResponse>('/metrics'),
+  listIncidents: (params: URLSearchParams, signal?: AbortSignal) =>
+    apiRequest<IncidentPage>(`/incidents?${params.toString()}`, signal ? { signal } : {}),
+  getIncident: (id: string, signal?: AbortSignal) =>
+    apiRequest<{ incident: IncidentDetail }>(`/incidents/${encodeURIComponent(id)}`, signal ? { signal } : {}),
+  updateStatus: (id: string, status: string) =>
+    apiRequest<{ incident: IncidentDetail }>(`/incidents/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { status },
+    }),
+  verify: (id: string, verified: boolean, note: string) =>
+    apiRequest<{ incident: IncidentDetail }>(`/incidents/${encodeURIComponent(id)}/verify`, {
+      method: 'POST',
+      body: { verified, note },
+    }),
+  reanalyse: (id: string) =>
+    apiRequest<{ incident: IncidentDetail }>(`/incidents/${encodeURIComponent(id)}/reanalyse`, { method: 'POST' }),
+  audit: (id: string) => apiRequest<{ items: AuditEntry[] }>(`/incidents/${encodeURIComponent(id)}/audit?limit=100`),
+  decideAction: (incidentId: string, actionId: string, decision: 'approved' | 'blocked', note: string) =>
+    apiRequest<{ action: ActionRecord }>(
+      `/incidents/${encodeURIComponent(incidentId)}/actions/${encodeURIComponent(actionId)}/decision`,
+      { method: 'POST', body: { decision, note } },
+    ),
+  completeAction: (incidentId: string, actionId: string) =>
+    apiRequest<{ action: ActionRecord }>(
+      `/incidents/${encodeURIComponent(incidentId)}/actions/${encodeURIComponent(actionId)}/complete`,
+      { method: 'POST' },
+    ),
+  signals: (signal?: AbortSignal) =>
+    apiRequest<{ items: SignalRecord[] }>('/signals?limit=50', signal ? { signal } : {}),
+  syncSignals: () => apiRequest<LiveSyncReport>('/signals/sync', { method: 'POST' }),
+  createSignal: (body: SignalInput) => apiRequest<{ signal: SignalRecord }>('/signals', { method: 'POST', body }),
+  submitReport: (body: ReportDraft) => apiRequest<{ receipt: IntakeReceipt }>('/incidents', { method: 'POST', body }),
+};

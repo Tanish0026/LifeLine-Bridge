@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          # Pinned so lint/test/build results match the supported toolchain.
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Dependency audit (fails on known vulnerabilities)
+        run: bun audit
+
+      - name: Formatting (Prettier, no diff allowed)
+        run: bun run format:check
+
+      - name: Lint (zero warnings allowed)
+        run: bun run lint
+
+      - name: Typecheck (strict)
+        run: bun run typecheck
+
+      - name: Automated tests with coverage report
+        run: bun test --coverage
+
+      - name: Production build
+        run: bun run build
+
+      - name: End-to-end smoke (real HTTP, cookies, CSRF, built client)
+        env:
+          SEED_OPERATOR_EMAIL: ci-smoke@lifeline.local
+          SEED_OPERATOR_PASSWORD: ci-smoke-password-123
+          SMOKE_EMAIL: ci-smoke@lifeline.local
+          SMOKE_PASSWORD: ci-smoke-password-123
+        run: |
+          bun run seed
+          PORT=8787 bun run start > /tmp/lifeline-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          bun run test:smoke

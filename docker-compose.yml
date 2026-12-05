@@ -1,0 +1,41 @@
+services:
+  lifeline-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '8787:8787'
+    environment:
+      - APP_ENV=production
+      - PORT=8787
+      - DATABASE_PATH=/app/data/lifeline.sqlite
+      - COOKIE_SECURE=false
+      - LOG_LEVEL=info
+      # Optional: set these in a .env file or override here
+      # - GEMINI_API_KEY=your-key-here
+      # - GEMINI_MODEL=gemini-3.5-flash-lite
+      # - WEATHER_ENABLED=true
+      # - DISPATCH_WEBHOOK_URL=
+      # - DISPATCH_WEBHOOK_SECRET=
+      # - SEED_OPERATOR_EMAIL=coordinator@lifeline.local
+      # - SEED_OPERATOR_PASSWORD=bridge-demo-2026
+      # - SEED_OPERATOR_NAME=Demo Coordinator
+    volumes:
+      - lifeline-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'bun',
+          '-e',
+          "fetch('http://localhost:8787/api/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  lifeline-data:
+    driver: local

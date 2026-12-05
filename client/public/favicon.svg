@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lifeline Bridge">
+  <rect width="64" height="64" rx="14" fill="#1b4dd8" />
+  <path d="M12 42c6-14 14-20 20-20s14 6 20 20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+  <path d="M20 42v10M44 42v10M12 52h40" stroke="#cfe0ff" stroke-width="4" stroke-linecap="round" />
+</svg>
