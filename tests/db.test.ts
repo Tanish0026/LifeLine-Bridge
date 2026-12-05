@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { migrate, type Db } from '../src/server/db/client';
 import { openSqliteDatabase } from '../src/server/db/sqlite';
 import { parseJsonArray, parseJsonColumn, parseStringArray } from '../src/server/db/json';
@@ -24,6 +27,19 @@ async function createDb(): Promise<Db> {
 
 afterEach(() => {
   while (databases.length > 0) databases.pop()?.close();
+});
+
+test('creates a missing database directory before opening the file', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'lifeline-db-'));
+  const db = openSqliteDatabase(join(root, 'missing', 'nested', 'lifeline.sqlite'));
+  try {
+    await migrate(db);
+    const tables = await db.query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+    expect(tables.map((table) => table.name)).toContain('incidents');
+  } finally {
+    db.close();
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 let sequence = 0;

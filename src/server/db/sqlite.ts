@@ -6,6 +6,8 @@
  * migrations as the Cloudflare Worker. The Worker bundle never imports this
  * module (it uses D1), so `bun:sqlite` stays out of the Workers bundle.
  */
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { Database, type SQLQueryBindings } from 'bun:sqlite';
 import type { Db, DbStatement } from './client';
 
@@ -43,6 +45,11 @@ class SqliteDb implements Db {
 }
 
 export function openSqliteDatabase(path: string): Db {
+  // A fresh checkout has no `data/` directory (it is gitignored), so creating
+  // the file would fail before the schema could run.
+  if (path !== ':memory:' && !path.startsWith('file:')) {
+    mkdirSync(dirname(path), { recursive: true });
+  }
   const database = new Database(path);
   database.exec('PRAGMA foreign_keys = ON');
   return new SqliteDb(database);
