@@ -96,6 +96,16 @@ export function areasOverlap(left: string, right: string): boolean {
   return areaTokens(left).some((token) => rightTokens.has(token));
 }
 
+/** ISO timestamp `hours` before the current clock reading. */
+function hoursAgo(now: Date, hours: number): string {
+  return new Date(now.getTime() - hours * 60 * 60 * 1000).toISOString();
+}
+
+/** The location text the signal and duplicate scans match on. */
+function areaTextFor(extraction: Extraction): string {
+  return `${extraction.location.text} ${extraction.location.region ?? ''}`.trim();
+}
+
 const SEVERITY_ORDER: Severity[] = ['low', 'moderate', 'high', 'critical'];
 
 function severityDistance(a: Severity, b: Severity): number {
@@ -192,10 +202,8 @@ interface SignalAssessment {
 }
 
 async function buildSignalCorroborationCheck(extraction: Extraction, deps: AssessmentDeps): Promise<SignalAssessment> {
-  const sinceSignals = new Date(
-    deps.now().getTime() - SIGNAL_CORROBORATION_WINDOW_HOURS * 60 * 60 * 1000,
-  ).toISOString();
-  const areaText = `${extraction.location.text} ${extraction.location.region ?? ''}`.trim();
+  const sinceSignals = hoursAgo(deps.now(), SIGNAL_CORROBORATION_WINDOW_HOURS);
+  const areaText = areaTextFor(extraction);
   const relatedSignals = (await deps.signals.listRecent(sinceSignals, 100)).filter(
     (signal) => areasOverlap(signal.area, areaText) || areasOverlap(signal.headline, areaText),
   );
@@ -264,8 +272,8 @@ async function buildDuplicateCheck(extraction: Extraction, deps: AssessmentDeps)
     return { ...base, outcome: 'unavailable', detail: 'Cannot compare reports without a location.' };
   }
 
-  const sinceDuplicates = new Date(deps.now().getTime() - DUPLICATE_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
-  const areaText = `${extraction.location.text} ${extraction.location.region ?? ''}`.trim();
+  const sinceDuplicates = hoursAgo(deps.now(), DUPLICATE_WINDOW_HOURS);
+  const areaText = areaTextFor(extraction);
   const recent = (await deps.incidents.findRecentByCategory(extraction.category, sinceDuplicates)).filter((row) =>
     areasOverlap(`${row.location_text} ${row.region ?? ''}`, areaText),
   );

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
-import { LIMITS, CATEGORY_LABELS } from '../../src/shared/constants';
+import { LIMITS } from '../../src/shared/constants';
 import type { IntakeReceipt } from '../../src/shared/schemas';
 import { ApiError, api, type ReportDraft } from '../lib/api';
-import { OUTCOME_LABELS, bandTone, outcomeTone, verificationTone } from '../lib/badges';
-import { confidencePercent, verificationLabel } from '../lib/format';
-import { Alert, Badge, Button, Card, Field } from '../components/ui';
+import { useDictation } from '../lib/useDictation';
+import { Alert, Button, Card, Field } from '../components/ui';
+import { IntakeReceiptCard } from '../components/IntakeReceipt';
 
 interface PhotoState {
   dataUrl: string;
@@ -13,113 +13,38 @@ interface PhotoState {
   name: string;
 }
 
-interface RecognitionResultEvent {
-  resultIndex: number;
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
-}
-
-interface Recognition {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  start: () => void;
-  stop: () => void;
-  onresult: ((event: RecognitionResultEvent) => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-}
-
-type RecognitionConstructor = new () => Recognition;
-
-function getRecognitionConstructor(): RecognitionConstructor | null {
-  const scope = window as unknown as {
-    SpeechRecognition?: RecognitionConstructor;
-    webkitSpeechRecognition?: RecognitionConstructor;
-  };
-  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
-}
-
 export function IntakePage({ signedIn }: { signedIn: boolean }): ReactElement {
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<PhotoState | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'unsupported'>('idle');
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  // Provenance is cumulative: editing dictated text must not turn a voice report
-  // into a typed one, and a photo report stays a photo report.
-  const [voiceUsed, setVoiceUsed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<IntakeReceipt | null>(null);
-  const recognitionRef = useRef<Recognition | null>(null);
+  // The preview URL is owned by this component: one ref holds the live object URL
+  // so it is revoked exactly once, whether the photo is replaced, removed or the
+  // page unmounts.
+  const objectUrlRef = useRef<string | null>(null);
 
-  useEffect(
-    () => () => {
-      recognitionRef.current?.stop();
-      if (photo?.dataUrl) URL.revokeObjectURL(photo.dataUrl);
-    },
-    [photo],
-  );
+  const dictation = useDictation((transcript) => {
+    setText((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${transcript}`);
+  });
+
+  const revokePhotoUrl = (): void => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => revokePhotoUrl, []);
 
   const reset = (): void => {
     setReceipt(null);
     setText('');
     setPhoto(null);
     setPhotoError(null);
-    setVoiceUsed(false);
     setError(null);
-  };
-
-  const toggleVoice = (): void => {
-    setVoiceError(null);
-    if (voiceState === 'listening') {
-      recognitionRef.current?.stop();
-      setVoiceState('idle');
-      return;
-    }
-
-    const Constructor = getRecognitionConstructor();
-    if (!Constructor) {
-      setVoiceState('unsupported');
-      setVoiceError(
-        'This browser does not support live dictation. Type the report instead — the pipeline is identical.',
-      );
-      return;
-    }
-
-    try {
-      const recognition = new Constructor();
-      recognition.lang = 'en-IN';
-      recognition.continuous = true;
-      recognition.interimResults = false;
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          const result = event.results[index];
-          if (result?.isFinal) transcript += `${result[0].transcript} `;
-        }
-        if (transcript.trim()) {
-          setText((current) => `${current}${current && !current.endsWith(' ') ? ' ' : ''}${transcript.trim()}`);
-          setVoiceUsed(true);
-        }
-      };
-      recognition.onerror = (event) => {
-        setVoiceError(
-          event.error === 'not-allowed'
-            ? 'Microphone permission was denied. Type the report instead.'
-            : 'Dictation stopped unexpectedly. You can keep typing.',
-        );
-        setVoiceState('idle');
-      };
-      recognition.onend = () => setVoiceState('idle');
-      recognitionRef.current = recognition;
-      recognition.start();
-      setVoiceState('listening');
-      setVoiceUsed(true);
-    } catch {
-      setVoiceState('unsupported');
-      setVoiceError('Dictation could not start. Type the report instead.');
-    }
+    dictation.reset();
   };
 
   const onPhotoChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -144,15 +69,17 @@ export function IntakePage({ signedIn }: { signedIn: boolean }): ReactElement {
         setPhotoError('That image could not be read.');
         return;
       }
-      if (photo?.dataUrl) URL.revokeObjectURL(photo.dataUrl);
-      setPhoto({ dataUrl: URL.createObjectURL(file), base64, mimeType: file.type, name: file.name });
+      revokePhotoUrl();
+      const dataUrl = URL.createObjectURL(file);
+      objectUrlRef.current = dataUrl;
+      setPhoto({ dataUrl, base64, mimeType: file.type, name: file.name });
     };
     reader.onerror = () => setPhotoError('That image could not be read.');
     reader.readAsDataURL(file);
   };
 
   const clearPhoto = (): void => {
-    if (photo?.dataUrl) URL.revokeObjectURL(photo.dataUrl);
+    revokePhotoUrl();
     setPhoto(null);
   };
 
@@ -162,7 +89,7 @@ export function IntakePage({ signedIn }: { signedIn: boolean }): ReactElement {
     try {
       const payload: ReportDraft = {
         text: text.trim(),
-        sourceType: photo ? 'photo' : voiceUsed ? 'voice' : 'text',
+        sourceType: photo ? 'photo' : dictation.used ? 'voice' : 'text',
         language: 'en',
         ...(photo ? { photo: { mimeType: photo.mimeType, dataBase64: photo.base64 } } : {}),
       };
@@ -181,100 +108,7 @@ export function IntakePage({ signedIn }: { signedIn: boolean }): ReactElement {
   };
 
   if (receipt) {
-    return (
-      <div className="stack intake">
-        <header className="page-heading">
-          <div>
-            <p className="eyebrow">Report received</p>
-            <h1>Your report is in the response queue</h1>
-            <p className="page-heading__lede">
-              Reference <code>{receipt.id.slice(0, 8)}</code>. A coordinator reviews every report before any action is
-              dispatched. If this is a life-threatening emergency, call your local emergency number now.
-            </p>
-          </div>
-        </header>
-
-        <Card title="What we understood">
-          <div className="badge-row">
-            <Badge tone={bandTone(receipt.priorityBand)}>{receipt.priorityBand}</Badge>
-            <Badge tone="neutral">{CATEGORY_LABELS[receipt.category]}</Badge>
-            <Badge tone={verificationTone(receipt.verificationStatus)}>
-              {verificationLabel(receipt.verificationStatus)}
-            </Badge>
-            <Badge tone="neutral">{confidencePercent(receipt.confidence)} evidence</Badge>
-          </div>
-
-          <h2 className="receipt-title">{receipt.title}</h2>
-          <p>{receipt.summary}</p>
-          <dl className="fact-grid fact-grid--two">
-            <div>
-              <dt>Location</dt>
-              <dd>{receipt.locationText}</dd>
-            </div>
-            <div>
-              <dt>People affected</dt>
-              <dd>{receipt.peopleAffected === null ? 'unknown' : String(receipt.peopleAffected)}</dd>
-            </div>
-          </dl>
-
-          {receipt.engineNote ? (
-            <Alert tone="warning" title="How this was processed">
-              {receipt.engineNote}
-            </Alert>
-          ) : (
-            <Alert tone="success" title="Extracted with Gemini">
-              The report was parsed by the configured Gemini model and validated against the extraction schema.
-            </Alert>
-          )}
-
-          <h3>What was checked</h3>
-          <ul className="check-list">
-            {receipt.checks.map((check) => (
-              <li key={check.id}>
-                <div className="check-list__head">
-                  <span className="check-list__label">{check.label}</span>
-                  <Badge tone={outcomeTone(check.outcome)}>{OUTCOME_LABELS[check.outcome]}</Badge>
-                </div>
-                <p className="check-list__detail">{check.detail}</p>
-              </li>
-            ))}
-          </ul>
-
-          {receipt.duplicateSuspected ? (
-            <Alert tone="warning" title="Possible duplicate">
-              A similar report was received recently. Coordinators will merge them if they describe the same situation.
-            </Alert>
-          ) : null}
-
-          <h3>Actions proposed for a coordinator</h3>
-          <ol className="action-list">
-            {receipt.actions.map((action) => (
-              <li key={action.title} className="action">
-                <h4>{action.title}</h4>
-                <p className="action__meta">
-                  {action.ownerRole} · {action.timeframe}
-                </p>
-              </li>
-            ))}
-          </ol>
-
-          <div className="button-row">
-            <Button variant="primary" onClick={reset}>
-              Report another situation
-            </Button>
-            {signedIn ? (
-              <a className="btn btn--secondary" href={`#/incidents/${receipt.id}`}>
-                Open in console
-              </a>
-            ) : (
-              <a className="btn btn--secondary" href="#/login">
-                Operator sign in
-              </a>
-            )}
-          </div>
-        </Card>
-      </div>
-    );
+    return <IntakeReceiptCard receipt={receipt} signedIn={signedIn} onReset={reset} />;
   }
 
   const canSubmit = Boolean(photo) || text.trim().length >= 8;
@@ -330,19 +164,19 @@ export function IntakePage({ signedIn }: { signedIn: boolean }): ReactElement {
 
         <div className="input-row">
           <Button
-            variant={voiceState === 'listening' ? 'danger' : 'secondary'}
-            onClick={toggleVoice}
-            aria-pressed={voiceState === 'listening'}
+            variant={dictation.state === 'listening' ? 'danger' : 'secondary'}
+            onClick={dictation.toggle}
+            aria-pressed={dictation.state === 'listening'}
           >
-            {voiceState === 'listening' ? 'Stop dictation' : 'Dictate instead'}
+            {dictation.state === 'listening' ? 'Stop dictation' : 'Dictate instead'}
           </Button>
           <span className="muted" aria-live="polite">
-            {voiceState === 'listening'
+            {dictation.state === 'listening'
               ? 'Listening… speak clearly, then press stop.'
               : 'Voice input uses your browser’s speech recognition; nothing is recorded by this app.'}
           </span>
         </div>
-        {voiceError ? <p className="field__hint">{voiceError}</p> : null}
+        {dictation.error ? <p className="field__hint">{dictation.error}</p> : null}
 
         <hr className="divider" />
 

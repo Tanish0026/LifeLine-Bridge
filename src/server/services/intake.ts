@@ -92,16 +92,8 @@ export async function intakeReport(
   const extraction = outcome.extraction;
 
   const { redacted } = redactPersonalData(cleanText);
-  const assessment = await assessReport(
-    { extraction, receivedAt },
-    {
-      signals: deps.signals,
-      incidents: deps.incidents,
-      weather: deps.weather,
-      weatherEnabled: deps.weatherEnabled,
-      now: deps.now,
-    },
-  );
+  // The intake deps already carry every collaborator the assessment needs.
+  const assessment = await assessReport({ extraction, receivedAt }, deps);
 
   const priority = priorityFor(extraction, assessment.verificationStatus);
   const incidentId = idFactory();

@@ -48,7 +48,7 @@ Decided before implementation, derived only from the problem statement.
 | 9 | Persistence + audit | Nothing lost between requests; reconstruct decisions | SQLite schema with indexes; append-only `audit_log`; four entries per intake | `db/schema.sql`, `db/audit.repository.ts` | `api.test.ts` (audit trail assertions), `security.test.ts` | Restarting the server preserves incidents |
 | 10 | Security/privacy | Protect people reporting emergencies | PBKDF2-SHA256, server-side sessions, CSRF + Origin, parameterised SQL, sanitisation, PII redaction, upload sniffing, per-address/per-account/per-operator rate limits, CSP | see [SECURITY.md](SECURITY.md) | `security.test.ts`, `hardening.test.ts`, `api.test.ts` | 21 security tests + header checks in smoke |
 | 11 | Accessible UI | Usable with keyboard/screen reader/mobile | Semantic landmarks, labelled controls, focus rings, 44 px targets, text+colour status, reduced motion, responsive breakpoints | `client/**`, `styles.css` | `a11y.test.tsx` (5 axe scans) | Zero serious/critical axe violations |
-| 12 | Tests + docs | Verifiable by another engineer | 228 automated tests, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `docs/**`, `scripts/smoke.ts` | `bun test`, `bun run test:smoke` | 228 pass / 0 fail; SMOKE PASSED |
+| 12 | Tests + docs | Verifiable by another engineer | 236 automated tests, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `docs/**`, `scripts/smoke.ts` | `bun test`, `bun run test:smoke` | 236 pass / 0 fail; SMOKE PASSED |
 
 ## 3. Alignment audit: what is *not* claimed
 
@@ -92,7 +92,7 @@ needs a receiving endpoint). G8 remains a deployment concern rather than a proto
 | Problem Statement Alignment | 25 | **24** | End-to-end pipeline is real, live traffic/news now corroborate reports, approved actions can leave the system; photo evidence is not retained, signal independence is not enforced, uploads are single-artefact |
 | Security | 15 | **14** | Strong auth/CSRF/SQL/XSS posture, PBKDF2 with constant-time checks, per-address + per-account + per-operator limits, dependency audit in CI; no MFA/SSO, in-process limiter, single-node database |
 | Efficiency | 12 | **11** | Concurrent evidence checks, batched writes, parallel aggregates, indexes, caching, small bundle; mutations still refetch, no load test, weather adds up to 4 s on intake |
-| Testing | 13 | **13** | 228 tests/761 assertions, 90.9% lines, provider/connector/static-asset contracts, real smoke journey in CI, live Gemini and live feeds exercised; no browser interaction automation |
+| Testing | 13 | **13** | 236 tests/784 assertions, 90.5% lines, provider/connector/static-asset contracts, real smoke journey in CI, live Gemini and live feeds exercised; no browser interaction automation |
 | Accessibility | 10 | **9** | Axe-clean components, route focus + document titles, labelled/associated errors, keyboard/reduced-motion work; no manual screen-reader/zoom pass |
 | **Total** | **100** | **95** | |
 
@@ -104,7 +104,7 @@ in the project); **ESLint 9 flat config with type-aware rules, React hooks and j
   every push and PR; one-way dependencies
 (`routes → services → db/ai → shared`); single responsibility per module; validated central configuration with no
 `process.env` reads elsewhere; parameterised SQL; no dead exports after a deliberate sweep; meaningful comments only on
-non-obvious rules; 228 tests in ~14 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
+non-obvious rules; 236 tests in ~14 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
 incident page was split into `IncidentFactsCard` and `AuditTrail` (page down to ~336 lines), and audit event names now
 come from the shared `AUDIT_EVENTS` map instead of repeated string literals.
 
@@ -177,7 +177,7 @@ mutations to avoid refetching; add a scheduled feed sync; add a k6/autocannon pr
 
 ### Testing — 13/13
 
-Strengths: 228 tests / 761 assertions across unit, integration, API, security, provider-contract, connector,
+Strengths: 236 tests / 784 assertions across unit, integration, API, security, provider-contract, connector,
 static-asset and accessibility; tests run against the production composition root with in-memory SQLite; deterministic
 clock; negative and edge cases included (empty input, oversized body, wrong CSRF, foreign Origin, cross-incident ids,
 malformed hashes, oversized images, dry weather, all-clear contradiction, encoded path traversal); provider transport
@@ -237,7 +237,7 @@ with a filename-free description and provide a text alternative for each check i
 | README claimed Gemini was never exercised live; CI omitted audit | Corrected both, added audit to CI | README, `.github/workflows/ci.yml` |
 | Traffic/news were operator-entered, so verification could rest on the same person's claims (G4) | Added keyless GDACS + TfL connectors with sanitisation, authority attribution, per-feed failure isolation and URL dedupe | Live sync inserted 30 signals; Jakarta report → `corroborated` by GDACS; second sync inserted 0; 8 connector tests |
 | `bun run start` served an API with a 503 page, so the documented single-origin run and CI smoke failed | Added a traversal-safe Bun static asset adapter with SPA fallback and immutable caching for hashed assets | `SMOKE PASSED` (SPA shell, CSP, assets); 6 adapter tests |
-| Formatting and audit-event names relied on convention | Prettier + `format:check` in CI; shared `AUDIT_EVENTS` map; incident page split into `IncidentFactsCard` and `AuditTrail` | `bun run format:check`, lint, 228 tests |
+| Formatting and audit-event names relied on convention | Prettier + `format:check` in CI; shared `AUDIT_EVENTS` map; incident page split into `IncidentFactsCard` and `AuditTrail` | `bun run format:check`, lint, 236 tests |
 | Login throttling was only per IP, and the configured mutation budget was never applied | Added a per-account login budget and a per-operator authenticated mutation budget | `hardening.test.ts` (3 tests) |
 | Verification and intake writes paid avoidable round trips | Evidence checks run concurrently; actions and four audit rows each use one multi-row insert; metrics aggregates run in parallel | Full suite; intake still 100% line-covered |
 

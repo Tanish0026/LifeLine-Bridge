@@ -21,6 +21,7 @@ import { originGuard, requestContext, requireAuth, securityHeaders, sessionLoade
 import { createAuthRoutes } from './routes/auth';
 import { createIncidentRoutes } from './routes/incidents';
 import { createSignalRoutes } from './routes/signals';
+import type { AssetsHandler } from './http/static-assets';
 import { configureLogger, logger } from './logger';
 
 /** `/api` itself is an API path too, not just `/api/...`. */
@@ -45,7 +46,8 @@ export interface ServerContextOptions {
   db: Db;
   now?: () => Date;
   fetchImpl?: typeof fetch;
-  assets?: unknown;
+  /** Serves the built client: Workers `env.ASSETS` or the Bun file adapter. */
+  assets?: AssetsHandler;
 }
 
 export async function createServerContext(options: ServerContextOptions): Promise<ServerContext> {
@@ -194,10 +196,10 @@ export async function createServerContext(options: ServerContextOptions): Promis
   return { app, config, db, auth, incidents };
 }
 
-async function serveClient(request: Request, assets?: unknown): Promise<Response> {
+async function serveClient(request: Request, assets?: AssetsHandler): Promise<Response> {
   if (assets) {
     try {
-      const response = await (assets as { fetch: (r: Request) => Promise<Response> }).fetch(request);
+      const response = await assets.fetch(request);
       if (response.status !== 404) return response;
     } catch {
       // Fall through to fallback

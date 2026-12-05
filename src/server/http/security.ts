@@ -178,24 +178,29 @@ export class RateLimiter {
   }
 }
 
-export function rateLimit(rule: RateLimitRule, keyFor: (c: Context<AppEnv>) => string) {
+/**
+ * One fixed-window guard shared by the address-keyed and account-keyed budgets,
+ * so the 429 contract (code, retry-after header, message) is defined once.
+ */
+function limited(
+  rule: RateLimitRule,
+  keyFor: (c: Context<AppEnv>) => string,
+  messageFor: (retryAfterSeconds: number) => string,
+) {
   const limiter = new RateLimiter(rule);
   return createMiddleware<AppEnv>(async (c, next) => {
     const result = limiter.check(keyFor(c));
     if (!result.allowed) {
-      return c.json(
-        {
-          error: {
-            code: 'rate_limited',
-            message: `Too many requests. Try again in ${result.retryAfterSeconds} seconds.`,
-          },
-        },
-        429,
-        { 'retry-after': String(result.retryAfterSeconds) },
-      );
+      return c.json({ error: { code: 'rate_limited', message: messageFor(result.retryAfterSeconds) } }, 429, {
+        'retry-after': String(result.retryAfterSeconds),
+      });
     }
     await next();
   });
+}
+
+export function rateLimit(rule: RateLimitRule, keyFor: (c: Context<AppEnv>) => string) {
+  return limited(rule, keyFor, (seconds) => `Too many requests. Try again in ${seconds} seconds.`);
 }
 
 /**
@@ -223,12 +228,14 @@ export function requireAuth() {
   });
 }
 
+const CSRF_REJECTED = { error: { code: 'csrf_failed', message: 'Security token missing or invalid' } } as const;
+
 export function requireCsrf() {
   return createMiddleware<AppEnv>(async (c, next) => {
     const supplied = c.req.header(CSRF_HEADER);
     const expected = c.get('csrfToken');
     if (!expected || !supplied || supplied.length !== expected.length) {
-      return c.json({ error: { code: 'csrf_failed', message: 'Security token missing or invalid' } }, 403);
+      return c.json(CSRF_REJECTED, 403);
     }
     // Constant-time comparison over fixed-length random tokens.
     let mismatch = 0;
@@ -236,7 +243,7 @@ export function requireCsrf() {
       mismatch |= expected.charCodeAt(index) ^ supplied.charCodeAt(index);
     }
     if (mismatch !== 0) {
-      return c.json({ error: { code: 'csrf_failed', message: 'Security token missing or invalid' } }, 403);
+      return c.json(CSRF_REJECTED, 403);
     }
     return next();
   });
@@ -248,24 +255,11 @@ export function requireCsrf() {
  * so one compromised session cannot hammer the write path.
  */
 export function mutationRateLimit(rule: RateLimitRule) {
-  const limiter = new RateLimiter(rule);
-  return createMiddleware<AppEnv>(async (c, next) => {
-    const user = c.get('user');
-    const result = limiter.check(`user:${user?.id ?? 'anonymous'}`);
-    if (!result.allowed) {
-      return c.json(
-        {
-          error: {
-            code: 'rate_limited',
-            message: `Too many changes. Try again in ${result.retryAfterSeconds} seconds.`,
-          },
-        },
-        429,
-        { 'retry-after': String(result.retryAfterSeconds) },
-      );
-    }
-    await next();
-  });
+  return limited(
+    rule,
+    (c) => `user:${c.get('user')?.id ?? 'anonymous'}`,
+    (seconds) => `Too many changes. Try again in ${seconds} seconds.`,
+  );
 }
 
 /**

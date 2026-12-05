@@ -1,11 +1,13 @@
 import { loadConfig } from './config';
 import { openDatabase } from './db/client';
 import { createServerContext } from './app';
+// Type-only: erased at build time, so `node:fs` never reaches the Worker bundle.
+import type { AssetsHandler } from './http/static-assets';
 import { logger } from './logger';
 
 interface Env {
   DB: unknown;
-  ASSETS: unknown;
+  ASSETS: AssetsHandler;
   APP_ENV?: string;
   PORT?: string;
   SESSION_TTL_HOURS?: string;

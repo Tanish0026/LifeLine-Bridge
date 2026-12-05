@@ -1,6 +1,6 @@
 import type { Db } from './client';
 import type { Category, Severity, SignalKind, SignalRelation } from '../../shared/constants';
-import type { SignalRecord } from '../../shared/schemas';
+import type { SignalLink, SignalRecord } from '../../shared/schemas';
 
 interface SignalRow {
   id: string;
@@ -14,6 +14,16 @@ interface SignalRow {
   source_name: string;
   source_url: string | null;
   created_at: string;
+}
+
+interface SignalLinkRow {
+  signal_id: string;
+  relation: SignalRelation;
+  note: string;
+  headline: string;
+  kind: SignalKind;
+  observed_at: string;
+  source_name: string;
 }
 
 export interface NewSignal {
@@ -129,27 +139,9 @@ export class SignalRepository {
       .run(incidentId, signalId, relation, note, at);
   }
 
-  async linksForIncident(incidentId: string): Promise<
-    {
-      signalId: string;
-      relation: SignalRelation;
-      note: string;
-      headline: string;
-      kind: SignalKind;
-      observedAt: string;
-      sourceName: string;
-    }[]
-  > {
+  async linksForIncident(incidentId: string): Promise<SignalLink[]> {
     const rows = await this.db
-      .query<{
-        signal_id: string;
-        relation: SignalRelation;
-        note: string;
-        headline: string;
-        kind: SignalKind;
-        observed_at: string;
-        source_name: string;
-      }>(
+      .query<SignalLinkRow>(
         `SELECT l.signal_id, l.relation, l.note, s.headline, s.kind, s.observed_at, s.source_name
            FROM incident_signals l
            JOIN signals s ON s.id = l.signal_id

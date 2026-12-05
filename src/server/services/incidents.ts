@@ -4,7 +4,6 @@ import type {
   ActionRecord,
   AssessmentCheck,
   AuditEntry,
-  Extraction,
   IncidentDetail,
   IncidentPage,
   IncidentQuery,
@@ -14,11 +13,11 @@ import type {
 import type { ActionRepository } from '../db/actions.repository';
 import type { AuditRepository } from '../db/audit.repository';
 import type { IncidentRepository } from '../db/incidents.repository';
-import { parseJsonColumn, parseStringArray } from '../db/json';
+import { parseJsonColumn } from '../db/json';
 import type { SignalRepository } from '../db/signals.repository';
 import { conflict, notFound } from '../errors';
 import { buildDispatchPayload, type Dispatcher } from './dispatch';
-import { toIncidentDetail, toIncidentSummary } from './incident-mapper';
+import { toExtraction, toIncidentDetail, toIncidentSummary } from './incident-mapper';
 import { priorityFor } from './priority';
 import { assessReport } from './verification';
 import type { WeatherChecker } from './weather';
@@ -93,7 +92,7 @@ export class IncidentService {
     if (!row) throw notFound('Incident');
 
     const at = this.deps.now().toISOString();
-    const extraction = extractionFromRow(row);
+    const extraction = toExtraction(row);
     const status = verified ? 'operator_verified' : 'unverified';
     const priority = priorityFor(extraction, status);
 
@@ -140,17 +139,9 @@ export class IncidentService {
     if (!row) throw notFound('Incident');
 
     const at = this.deps.now();
-    const extraction = extractionFromRow(row);
-    const assessment = await assessReport(
-      { extraction, receivedAt: at },
-      {
-        signals: this.deps.signals,
-        incidents: this.deps.incidents,
-        weather: this.deps.weather,
-        weatherEnabled: this.deps.weatherEnabled,
-        now: this.deps.now,
-      },
-    );
+    const extraction = toExtraction(row);
+    // The service deps already carry every collaborator the assessment needs.
+    const assessment = await assessReport({ extraction, receivedAt: at }, this.deps);
 
     const status =
       row.verification_status === 'operator_verified' ? 'operator_verified' : assessment.verificationStatus;
@@ -300,40 +291,4 @@ export class IncidentService {
       engine: { geminiConfigured: this.deps.geminiConfigured, weatherEnabled: this.deps.weatherEnabled },
     };
   }
-}
-
-export function extractionFromRow(row: {
-  title: string;
-  summary: string;
-  category: Extraction['category'];
-  severity: Extraction['severity'];
-  location_text: string;
-  region: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  people_affected: number | null;
-  life_threat: number;
-  vulnerable_groups: string;
-  needs: string;
-  hazards: string;
-  missing_info: string;
-}): Extraction {
-  return {
-    title: row.title,
-    summary: row.summary,
-    category: row.category,
-    severity: row.severity,
-    location: {
-      text: row.location_text,
-      ...(row.region ? { region: row.region } : {}),
-      ...(typeof row.latitude === 'number' ? { latitude: row.latitude } : {}),
-      ...(typeof row.longitude === 'number' ? { longitude: row.longitude } : {}),
-    },
-    peopleAffected: row.people_affected,
-    lifeThreat: row.life_threat === 1,
-    vulnerableGroups: parseStringArray(row.vulnerable_groups),
-    needs: parseStringArray(row.needs),
-    hazards: parseStringArray(row.hazards),
-    missingInfo: parseStringArray(row.missing_info),
-  };
 }

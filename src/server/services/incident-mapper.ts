@@ -3,6 +3,7 @@ import { parseJsonArray, parseStringArray } from '../db/json';
 import type {
   ActionRecord,
   AssessmentCheck,
+  Extraction,
   IncidentDetail,
   IncidentSummary,
   PriorityFactor,
@@ -50,4 +51,32 @@ export function toIncidentSummary(
 
 export function toIncidentDetail(row: IncidentRow, actions: ActionRecord[], signalLinks: SignalLink[]): IncidentDetail {
   return { ...toIncidentSummary(row, actions, signalLinks), rawText: row.raw_text };
+}
+
+/**
+ * Rebuilds the extraction an incident was stored from.
+ *
+ * Re-analysis and operator verification must run on exactly the facts intake
+ * persisted, so the row → extraction mapping lives beside the other row
+ * mappings rather than inside a service.
+ */
+export function toExtraction(row: IncidentRow): Extraction {
+  return {
+    title: row.title,
+    summary: row.summary,
+    category: row.category,
+    severity: row.severity,
+    location: {
+      text: row.location_text,
+      ...(row.region ? { region: row.region } : {}),
+      ...(typeof row.latitude === 'number' ? { latitude: row.latitude } : {}),
+      ...(typeof row.longitude === 'number' ? { longitude: row.longitude } : {}),
+    },
+    peopleAffected: row.people_affected,
+    lifeThreat: row.life_threat === 1,
+    vulnerableGroups: parseStringArray(row.vulnerable_groups),
+    needs: parseStringArray(row.needs),
+    hazards: parseStringArray(row.hazards),
+    missingInfo: parseStringArray(row.missing_info),
+  };
 }

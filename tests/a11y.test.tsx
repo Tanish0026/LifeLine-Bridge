@@ -83,6 +83,45 @@ describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
     );
   });
 
+  test('intake receipt after a report is accepted', async () => {
+    const { IntakeReceiptCard } = await import('../client/components/IntakeReceipt');
+    await audit(
+      <main>
+        <IntakeReceiptCard
+          receipt={{
+            id: 'incident-1',
+            title: 'Flood water rising near Adyar bridge',
+            summary: 'Three children trapped on the first floor near Adyar bridge.',
+            category: 'flood',
+            severity: 'critical',
+            priorityBand: 'S1',
+            priorityScore: 89,
+            verificationStatus: 'corroborated',
+            confidence: 0.82,
+            engine: 'gemini',
+            engineNote: null,
+            checks: [
+              { id: 'completeness', label: 'Report completeness', outcome: 'pass', detail: 'All key facts stated.' },
+              {
+                id: 'signal_corroboration',
+                label: 'Independent corroboration',
+                outcome: 'warn',
+                detail: 'One related signal found but it does not confirm this category.',
+              },
+            ],
+            peopleAffected: 3,
+            locationText: 'Adyar, Chennai',
+            actions: [{ title: 'Request water rescue', ownerRole: 'Field operations', timeframe: 'Within 15 minutes' }],
+            duplicateSuspected: true,
+          }}
+          signedIn={false}
+          onReset={() => undefined}
+        />
+      </main>,
+      'intake receipt',
+    );
+  });
+
   test('incident card in the queue', async () => {
     const { IncidentCard } = await import('../client/components/IncidentCard');
     await audit(
