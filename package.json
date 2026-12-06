@@ -12,6 +12,7 @@
     "dev:server": "bun --watch src/server/index.ts",
     "dev:client": "vite",
     "build": "vite build",
+    "build:worker": "bun build src/server/worker.ts --outfile dist/worker.js --format esm --target browser",
     "start": "bun run src/server/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
@@ -24,6 +25,7 @@
     "test:smoke": "bun run scripts/smoke.ts",
     "test:e2e": "playwright test",
     "e2e:serve": "bun run scripts/e2e-server.ts",
+    "test:worker": "bun run build && bun run build:worker && bun run scripts/worker-check.ts",
     "seed": "bun run scripts/seed.ts"
   },
   "dependencies": {
@@ -48,6 +50,7 @@
     "prettier": "^3",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.74.0",
-    "vite": "^6.0.3"
+    "vite": "^6.0.3",
+    "wrangler": "^4.171.0"
   }
 }

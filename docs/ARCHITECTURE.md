@@ -44,6 +44,9 @@ Single deployable unit, layered, no microservices.
 | `services/verification/` | One module per evidence check (completeness, corroboration, duplicate, weather) plus `rules` and `text` helpers; `index.ts` only conducts | Mutate incidents |
 | `services/playbook.ts` | Deterministic action proposals | Dispatch anything |
 | `container.ts` / `http/*` | Composition root, error mapping, static client, trusted client-IP hand-off | Contain domain rules |
+| `client/lib/useResource.ts` | Fetch lifecycle: request keys, stale-response discarding, abort, retry | Know about a specific endpoint |
+| `client/lib/useMutation.ts` | One in-flight mutation, busy key, error/notice slot | Replace `api` or bypass CSRF |
+| `ai/heuristic/` | Offline extraction split into lexicon, normaliser and extractor | Produce facts the text does not contain |
 | `services/incidents.ts` | State transitions, action decisions, audit | Trust ids from the client |
 | `ai/extractor.ts` | Engine selection, schema validation, normalisation | Leak provider errors to users |
 | `ai/heuristic.ts` | Offline extraction | Guess unknown facts |
@@ -151,3 +154,7 @@ writer under concurrent mutations. The repository interfaces are where those wou
 fetch implementation, so API tests need no network and no port. `createWeatherChecker`, `createGeminiClient`,
 `createExtractor` and the live connectors are independently testable, and the priority/verification logic is pure.
 `createFileAssets` is tested against a temp directory, including encoded traversal attempts.
+
+The deployed Worker has its own seam: `scripts/worker-check.ts` starts `dist/worker.js`
+under `wrangler dev` (workerd) with a local D1 binding and drives real routes through it, so a
+runtime-only incompatibility is caught in CI rather than at publish time.

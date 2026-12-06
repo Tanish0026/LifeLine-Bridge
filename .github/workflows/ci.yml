@@ -63,3 +63,50 @@ jobs:
             sleep 1
           done
           bun run test:smoke
+
+  worker:
+    name: Cloudflare Worker runtime (wrangler dev)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Runs the deployed bundle on workerd through real routes, the D1 binding
+      # and env.ASSETS. No secret is present; the model and live feeds are off.
+      - name: Worker runtime check
+        run: bun run test:worker
+
+  e2e:
+    name: Playwright journey (intake to approval)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bun x playwright install --with-deps chromium
+
+      - name: Journey (isolated database, offline extraction)
+        env:
+          CI: 'true'
+        run: bun run test:e2e

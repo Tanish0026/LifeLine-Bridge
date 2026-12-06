@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lifeline-bridge",
+  "main": "dist/worker.js",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The Worker serves the built SPA through env.ASSETS, exactly like production.
+  "assets": {
+    "directory": "dist/client",
+    "binding": "ASSETS",
+  },
+
+  // Local D1. Wrangler creates the SQLite file under .wrangler/ on first run;
+  // the placeholder id is never used against a remote account.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lifeline-bridge-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+
+  // Development-only values: no production secret is present, live feeds and the
+  // model are off so the runtime check is deterministic and makes no outbound call.
+  "vars": {
+    "APP_ENV": "development",
+    "SEED_OPERATOR_EMAIL": "worker-check@lifeline.local",
+    "SEED_OPERATOR_PASSWORD": "worker-check-password",
+    "WEATHER_ENABLED": "false",
+    "LIVE_SIGNALS_ENABLED": "false",
+  },
+}

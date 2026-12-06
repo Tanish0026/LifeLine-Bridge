@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // `.e2e.ts` keeps these out of `bun test`, which owns the *.test/*.spec files.
+  testMatch: '**/*.e2e.ts',
   timeout: 90_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,

@@ -1,17 +1,26 @@
 # Deployment
 
-Lifeline Bridge is a **single Bun process** serving the API and the built SPA, with SQLite on local disk. That is
-deliberate: one container/VM, one backup, no CORS, no cache invalidation between tiers.
+Lifeline Bridge has two supported targets sharing one application graph:
 
-> The Freebuff **Sites** platform runs Cloudflare Workers with D1/R2. This app requires a Node/Bun HTTP server and SQLite,
-> so it is **not** deployable to Sites without porting the data layer and the server entrypoint.
+- **Bun, single process** — the API and the built SPA on one port with SQLite on local disk. One container/VM, one
+  backup, no CORS, no cache invalidation between tiers.
+- **Cloudflare Worker** — `src/server/worker.ts` with D1 (`env.DB`) and static assets (`env.ASSETS`). This is what the
+  Freebuff Sites deployment runs; `bun run build:worker` produces the ESM bundle that `wrangler.jsonc` points at.
 
-## 1. Build and run
+## 1. Build and run (Bun)
 
 ```bash
 bun install --frozen-lockfile
 bun run build                      # produces dist/client
 APP_ENV=production PORT=8080 bun run src/server/index.ts
+```
+
+Validate both runtimes before publishing:
+
+```bash
+bun run test:smoke    # Bun server: cookies, CSRF, intake, approval, SPA, cleanup
+bun run test:worker   # workerd via wrangler dev: D1 write, 401 gate, env.ASSETS
+bun run test:e2e      # Chromium journey against an isolated database
 ```
 
 Before the first start:
