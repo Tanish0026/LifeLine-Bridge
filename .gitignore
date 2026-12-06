@@ -10,3 +10,8 @@ coverage/
 *.sqlite-shm
 data/
 .DS_Store
+
+# End-to-end run artefacts
+.e2e/
+test-results/
+playwright-report/

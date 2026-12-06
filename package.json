@@ -22,6 +22,8 @@
     "test:coverage": "bun test --coverage --coverage-reporter=text --coverage-reporter=lcov && bun run coverage:gate",
     "coverage:gate": "bun run scripts/coverage-gate.ts",
     "test:smoke": "bun run scripts/smoke.ts",
+    "test:e2e": "playwright test",
+    "e2e:serve": "bun run scripts/e2e-server.ts",
     "seed": "bun run scripts/seed.ts"
   },
   "dependencies": {
@@ -32,6 +34,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.65.2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
