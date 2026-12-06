@@ -56,7 +56,7 @@ bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
 bun test             → 269 pass, 0 fail (23 files, 941 assertions, ~16 s)
-bun run build        → success (client 193 kB JS / 17.6 kB CSS, gzip 61 kB / 4.2 kB)
+bun run build        → success (client 194.9 kB JS / 17.6 kB CSS, gzip 61.5 kB / 4.2 kB)
 bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
 live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
 live connector sync  → 30 signals inserted (15 GDACS, 15 TfL); a Jakarta flood report then corroborated by GDACS

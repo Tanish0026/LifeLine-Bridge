@@ -167,8 +167,8 @@ Strengths: batched action fetch per queue page (no N+1); **signal corroboration,
 concurrently**; **an intake's actions and four audit entries are each one multi-row insert**; metrics aggregates run in
 parallel; indexes for every filter/sort plus connector URL dedupe; server-side pagination with a hard cap; weather cache
 (5 min, 200 entries) and a bounded timeout; debounced search; prepared statements; immutable caching for hashed assets,
-`no-store` for API; bounded arrays and input lengths throughout; parallel client requests for incident + audit; 193 kB JS
-(61 kB gzip) with no UI framework beyond React.
+`no-store` for API; bounded arrays and input lengths throughout; parallel client requests for incident + audit; 195 kB JS
+(61.5 kB gzip) with no UI framework beyond React.
 
 Weaknesses: weather still runs inside the intake request (bounded at 4 s, now concurrent with other checks); each
 mutation triggers a full incident refetch on the client; no compression at the app layer (left to the runtime/proxy); no
@@ -185,7 +185,7 @@ clock; negative and edge cases included (empty input, oversized body, wrong CSRF
 malformed hashes, oversized images, dry weather, all-clear contradiction, encoded path traversal); provider transport
 is tested directly (header key, retry/no-retry, safety block, invalid JSON); connectors are tested for mapping, dedupe,
 failure isolation and disabled behaviour; the smoke script caught a real broken single-origin server and is part of CI;
-90.9% line coverage with core server modules near 100%.
+98.1% line / 94.2% function coverage across `src/` and `client/`, with the core server modules at 100% lines.
 
 Weaknesses: no automated browser interaction test (clicking through the console), only component-level axe scans and
 the HTTP smoke journey; client pages are otherwise covered by the build; coverage is reported but not gated (Bun
