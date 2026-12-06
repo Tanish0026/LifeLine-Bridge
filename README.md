@@ -60,7 +60,7 @@ Lifeline Bridge is a working prototype of that transducer, built as an operation
 | Optional signed dispatch webhook for approved actions (HMAC-SHA256, delivery audited) | **Working when configured** |
 | Operator accounts, server-side sessions, CSRF, origin guards, rate limits | **Working** |
 | Responsive accessible console (WCAG 2.2 AA automated scan in CI) | **Working** |
-| Automated tests: 266 across unit / integration / API / security / provider / connector / static-asset / accessibility | **266 passing** |
+| Automated tests: 269 across unit / integration / API / security / provider / connector / static-asset / accessibility | **269 passing** |
 | Lint + CI gate (audit, lint, typecheck, tests, build) | **Passing locally; workflow added** |
 | SMS, telephony, email or push notifications | **Not implemented** |
 | Multi-tenant organisations, custom roles, SSO | **Not implemented** |
@@ -187,8 +187,8 @@ All settings live in `.env` (documented in `.env.example`) and are validated at 
 bun run format:check  # Prettier, enforced in CI
 bun run lint          # ESLint (type-aware, React hooks, jsx-a11y), zero warnings allowed
 bun run typecheck     # strict TypeScript, no emit, covers client + server + tests
-bun test              # 266 tests: unit, integration, API, security, provider, connector, accessibility
-bun test --coverage   # 97.1% lines / 93.9% functions across src + client
+bun test              # 269 tests: unit, integration, API, security, provider, connector, accessibility
+bun test --coverage   # 98.1% lines / 94.2% functions across src + client
 bun run test:smoke    # end-to-end against a running server (see scripts/smoke.ts)
 ```
 
@@ -217,7 +217,7 @@ src/server/
   http/              security headers, origin/CSRF/rate limits, validation helpers
   routes/            auth, incidents, signals
 client/              React console: pages, components, API client, hash router, CSS tokens
-tests/               266 automated tests + shared harness
+tests/               269 automated tests + shared harness
 scripts/             dev runner, seeder, end-to-end smoke test
 eslint.config.js     lint rules (type-aware + hooks + accessibility)
 .github/workflows/   CI: lint, typecheck, tests, production build

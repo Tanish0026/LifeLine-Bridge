@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { ApiError, api, apiRequest, onUnauthorized, setCsrfToken } from '../client/lib/api';
+import { installFetchStub } from './support';
 import { bandTone, outcomeTone, OUTCOME_LABELS, severityTone, verificationTone } from '../client/lib/badges';
 import {
   bandLabel,
@@ -24,16 +25,6 @@ afterEach(() => {
   setCsrfToken(null);
   onUnauthorized(null);
 });
-
-function stubFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
-  const calls: { url: string; init?: RequestInit }[] = [];
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    calls.push({ url, init });
-    return await handler(url, init);
-  }) as unknown as typeof fetch;
-  return calls;
-}
 
 describe('formatting helpers', () => {
   test('relative timestamps cover the boundary values', () => {
@@ -111,7 +102,7 @@ describe('badge mapping', () => {
 describe('API client', () => {
   test('GET requests carry no CSRF token and target the /api prefix', async () => {
     setCsrfToken('csrf-value');
-    const calls = stubFetch(() => Response.json({ user: { id: '1' }, csrfToken: 'x' }));
+    const calls = installFetchStub(() => Response.json({ user: { id: '1' }, csrfToken: 'x' }));
 
     await apiRequest('/auth/me');
 
@@ -124,7 +115,7 @@ describe('API client', () => {
 
   test('mutations attach the CSRF token and JSON body', async () => {
     setCsrfToken('csrf-value');
-    const calls = stubFetch(() => Response.json({ ok: true }));
+    const calls = installFetchStub(() => Response.json({ ok: true }));
 
     await api.updateStatus('incident-1', 'resolved');
 
@@ -135,13 +126,13 @@ describe('API client', () => {
   });
 
   test('path parameters are encoded rather than concatenated raw', async () => {
-    const calls = stubFetch(() => Response.json({ incident: {} }));
+    const calls = installFetchStub(() => Response.json({ incident: {} }));
     await api.getIncident('a/b?c');
     expect(calls[0]?.url).toBe('/api/incidents/a%2Fb%3Fc');
   });
 
   test('a structured API error becomes an ApiError with code and field messages', async () => {
-    stubFetch(
+    installFetchStub(
       () =>
         new Response(
           JSON.stringify({
@@ -166,7 +157,7 @@ describe('API client', () => {
   });
 
   test('a plain-text or empty error body still produces a useful ApiError', async () => {
-    stubFetch(() => new Response('upstream boom', { status: 502 }));
+    installFetchStub(() => new Response('upstream boom', { status: 502 }));
     const error = (await apiRequest('/health').catch((value: unknown) => value)) as ApiError;
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(502);
@@ -179,7 +170,7 @@ describe('API client', () => {
     onUnauthorized(() => {
       calls += 1;
     });
-    stubFetch(
+    installFetchStub(
       () => new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'Sign in' } }), { status: 401 }),
     );
 
@@ -200,15 +191,15 @@ describe('API client', () => {
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe('offline');
 
-    stubFetch(() => new Response('', { status: 204 }));
+    installFetchStub(() => new Response('', { status: 204 }));
     expect(await apiRequest('/health')).toBeNull();
 
-    stubFetch(() => new Response('not json', { status: 200 }));
+    installFetchStub(() => new Response('not json', { status: 200 }));
     expect(await apiRequest('/health')).toBeNull();
   });
 
   test('list queries serialise their URLSearchParams', async () => {
-    const calls = stubFetch(() => Response.json({ items: [], total: 0 }));
+    const calls = installFetchStub(() => Response.json({ items: [], total: 0 }));
     await api.listIncidents(new URLSearchParams({ status: 'new', page: '2' }));
     expect(calls[0]?.url).toBe('/api/incidents?status=new&page=2');
   });
@@ -216,7 +207,7 @@ describe('API client', () => {
 
 describe('API surface', () => {
   test('every endpoint wrapper targets its documented route and method', async () => {
-    const calls = stubFetch(() => Response.json({}));
+    const calls = installFetchStub(() => Response.json({}));
 
     const cases: { label: string; run: () => Promise<unknown>; url: string; method: string }[] = [
       { label: 'logout', run: () => api.logout(), url: '/api/auth/logout', method: 'POST' },

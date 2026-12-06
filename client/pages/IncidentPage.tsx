@@ -5,8 +5,8 @@ import { api } from '../lib/api';
 import { bandTone, verificationTone } from '../lib/badges';
 import { bandLabel, categoryLabel, confidencePercent, formatDateTime, verificationLabel } from '../lib/format';
 import { ActionList } from '../components/ActionList';
-import { AssessmentPanel } from '../components/AssessmentPanel';
 import { AuditTrail } from '../components/AuditTrail';
+import { VerificationCard } from '../components/VerificationCard';
 import { IncidentFactsCard } from '../components/IncidentFactsCard';
 import { Alert, Badge, Button, Card, ErrorState, Field, LoadingState } from '../components/ui';
 
@@ -175,73 +175,14 @@ export function IncidentPage({ id }: { id: string }): ReactElement {
         <div className="stack">
           <IncidentFactsCard incident={incident} />
 
-          <Card
-            title="Verification"
-            description="Each layer is independent. A contradiction is never averaged away."
-            actions={
-              <Button variant="ghost" onClick={() => void reanalyse()} busy={busy === 'reanalyse'}>
-                Re-run
-              </Button>
-            }
-          >
-            <AssessmentPanel
-              checks={incident.checks}
-              confidence={incident.confidence}
-              status={incident.verificationStatus}
-              factors={incident.priorityFactors}
-            />
-
-            {incident.signalLinks.length > 0 ? (
-              <div className="signal-links">
-                <h3>Linked signals</h3>
-                <ul>
-                  {incident.signalLinks.map((link) => (
-                    <li key={link.signalId}>
-                      <Badge
-                        tone={
-                          link.relation === 'conflicts'
-                            ? 'danger'
-                            : link.relation === 'corroborates'
-                              ? 'success'
-                              : 'neutral'
-                        }
-                      >
-                        {link.relation}
-                      </Badge>
-                      <span>{link.headline}</span>
-                      <span className="muted">
-                        {link.sourceName} · {formatDateTime(link.observedAt)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className="verify-box">
-              <Field
-                label="Verification note (optional)"
-                htmlFor="verify-note"
-                hint="Recorded with the decision, e.g. “Called the ward officer, water is waist-deep.”"
-              >
-                <input
-                  id="verify-note"
-                  value={verifyNote}
-                  maxLength={500}
-                  onChange={(event) => setVerifyNote(event.target.value)}
-                />
-              </Field>
-              <Button
-                variant={incident.verificationStatus === 'operator_verified' ? 'secondary' : 'primary'}
-                onClick={() => void toggleVerification()}
-                busy={busy === 'verify'}
-              >
-                {incident.verificationStatus === 'operator_verified'
-                  ? 'Remove operator verification'
-                  : 'Mark operator verified'}
-              </Button>
-            </div>
-          </Card>
+          <VerificationCard
+            incident={incident}
+            verifyNote={verifyNote}
+            onVerifyNoteChange={setVerifyNote}
+            onToggleVerification={() => void toggleVerification()}
+            onReanalyse={() => void reanalyse()}
+            busy={busy === 'verify' || busy === 'reanalyse'}
+          />
 
           <Card
             title="Response actions"

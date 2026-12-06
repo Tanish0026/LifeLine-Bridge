@@ -11,6 +11,7 @@ import {
 } from '../src/server/services/live-signals';
 import type { LiveSyncReport } from '../src/shared/schemas';
 import { createHarness, expectRejects, json, request, signIn, type Harness } from './helpers';
+import { staticFetchStub } from './support';
 
 const NOW = new Date('2026-06-01T09:00:00.000Z');
 const now = (): Date => NOW;
@@ -69,13 +70,6 @@ const TFL_JSON = [
   },
 ];
 
-function stubFetch(body: string, status = 200): typeof fetch {
-  return (() =>
-    Promise.resolve(
-      new Response(body, { status, headers: { 'content-type': 'text/plain' } }),
-    )) as unknown as typeof fetch;
-}
-
 const harnesses: Harness[] = [];
 afterEach(() => {
   while (harnesses.length > 0) harnesses.pop()?.close();
@@ -104,7 +98,7 @@ describe('feed parsing', () => {
   });
 
   test('maps GDACS alerts to typed, attributed signals', async () => {
-    const drafts = await fetchGdacs(stubFetch(GDACS_XML), 500, now);
+    const drafts = await fetchGdacs(staticFetchStub(GDACS_XML), 500, now);
 
     expect(drafts).toHaveLength(2);
     expect(drafts[0]).toMatchObject({
@@ -120,7 +114,7 @@ describe('feed parsing', () => {
   });
 
   test('maps TfL disruptions, including severity and absolute provenance links', async () => {
-    const drafts = await fetchTfl(stubFetch(JSON.stringify(TFL_JSON)), 500, now);
+    const drafts = await fetchTfl(staticFetchStub(JSON.stringify(TFL_JSON)), 500, now);
 
     expect(drafts).toHaveLength(2);
     expect(drafts[0]).toMatchObject({
@@ -135,8 +129,8 @@ describe('feed parsing', () => {
   });
 
   test('surfaces a provider error instead of returning partial garbage', async () => {
-    await expectRejects(fetchGdacs(stubFetch('down', 503), 500, now), /503/);
-    await expectRejects(fetchTfl(stubFetch('{"not":"an array"}'), 500, now), /unexpected payload/);
+    await expectRejects(fetchGdacs(staticFetchStub('down', 503), 500, now), /503/);
+    await expectRejects(fetchTfl(staticFetchStub('{"not":"an array"}'), 500, now), /unexpected payload/);
   });
 });
 
@@ -188,14 +182,14 @@ describe('live synchronisation', () => {
     harnesses.push(harness);
     const repository = new SignalRepository(harness.context.db);
 
-    const report = await syncLiveSignals(deps(harness, stubFetch('')), [firstFeed, overlappingFeed, failingFeed]);
+    const report = await syncLiveSignals(deps(harness, staticFetchStub('')), [firstFeed, overlappingFeed, failingFeed]);
 
     expect(report.inserted).toBe(1);
     expect(report.sources.map((source) => source.id)).toEqual(['first', 'second', 'broken']);
     expect(report.sources.find((source) => source.id === 'broken')?.error).toBe('feed offline');
     expect(await repository.count('2026-01-01T00:00:00.000Z')).toBe(1);
 
-    const second = await syncLiveSignals(deps(harness, stubFetch('')), [firstFeed, overlappingFeed]);
+    const second = await syncLiveSignals(deps(harness, staticFetchStub('')), [firstFeed, overlappingFeed]);
     expect(second.inserted).toBe(0);
     expect(await repository.count('2026-01-01T00:00:00.000Z')).toBe(1);
   });
@@ -204,12 +198,12 @@ describe('live synchronisation', () => {
     const harness = await createHarness();
     harnesses.push(harness);
 
-    const report = await syncLiveSignals({ ...deps(harness, stubFetch(''), false), enabled: false }, [firstFeed]);
+    const report = await syncLiveSignals({ ...deps(harness, staticFetchStub(''), false), enabled: false }, [firstFeed]);
     expect(report).toEqual({ enabled: false, at: NOW.toISOString(), inserted: 0, sources: [] });
   });
 
   test('the sync endpoint requires an operator session and CSRF token', async () => {
-    const harness = await createHarness({}, { fetchImpl: stubFetch(GDACS_XML) });
+    const harness = await createHarness({}, { fetchImpl: staticFetchStub(GDACS_XML) });
     harnesses.push(harness);
 
     const anonymous = await request(harness.context, '/api/signals/sync', { method: 'POST' });

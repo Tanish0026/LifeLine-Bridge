@@ -16,21 +16,24 @@ The suite is layered so a failure points at one boundary:
 | Build | `vite build` | The client actually compiles and bundles |
 | CI | GitHub Actions | Audit → lint → typecheck → coverage-reporting tests → build → live smoke journey on every push and pull request |
 
+Client and provider suites share one harness (`tests/support.ts`): a single happy-dom bridge, one fetch stub with call capture, and no per-suite copies.
+
 There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
 with an injected clock and a fetch stub so results are deterministic and offline.
 
-## 2. Inventory (266 tests, 928 assertions)
+## 2. Inventory (269 tests, 941 assertions)
 
 | Suite | Tests | Representative cases |
 |---|---:|---|
 | `tests/api.test.ts` | 31 | auth/401/403, CSRF, foreign origin, intake validation, markup neutralisation, corroboration end-to-end, pagination, filtering, SQL-injection attempt, metrics, approve → dispatch, cross-incident IDOR, operator verification, signals auth, rate limiting, oversized body, generic 500, bare `/api` JSON 404 |
 | `tests/verification.test.ts` | 16 | area token matching, completeness pass/warn/fail, photo-only report stays unverified, unverified without independent source, signal corroboration, live rainfall pass, dry-weather caution, all-clear contradiction, duplicate severity warning, unavailable weather, confidence/status derivation, only explicit counter-evidence is conflicting |
-| `tests/api-edge.test.ts` | 33 | malformed bodies, login throttling, re-analysis, action completion and blocking, photo intake (PNG/WebP/mismatch), provider outages (Gemini and weather), corrupt JSON columns, pagination/audit/signal boundaries, duplicate detection, metrics windows |
+| `tests/api-edge.test.ts` | 34 | malformed bodies, generic 500 that leaks no internals, login throttling, re-analysis, action completion and blocking, photo intake (PNG/WebP/mismatch), provider outages (Gemini and weather), corrupt JSON columns, pagination/audit/signal boundaries, duplicate detection, metrics windows |
 | `tests/auth-service.test.ts` | 9 | bootstrap idempotency and email normalisation, distinct session tokens, expiry boundary, revocation, expired-session purge |
 | `tests/config.test.ts` | 19 | environment defaults, production cookie/HSTS config, boolean/port/rate-limit/seed/origin parsing, invalid values fail fast, log-level validation |
 | `tests/db.test.ts` | 12 | idempotent migration, schema tables, reset, foreign keys, unique emails, JSON degradation, LIKE escaping, repository metrics and ordering, audit integrity tolerance |
 | `tests/client-lib.test.ts` | 16 | relative/absolute formatting, confidence clamping, label and tone mapping, per-route document titles, CSRF-aware fetch, error envelope mapping, 401 handling, network failure propagation, route/method contract for every endpoint wrapper |
-| `tests/client-dom.test.tsx` | 23 | hash router (default route, navigation, no duplicate history entry), dictation (unsupported browser, interim results ignored, permission denial, unmount stops the microphone), auth provider (session bootstrap + CSRF install, 401 sign-out, logout failure handling, misuse outside the provider), action decisions (approve, block requires a reason, failure announced, completion), signal form (trim/mapping, server field errors), intake (empty report blocked, text submission + receipt, rejected report keeps the text), sign-in (failure stays, success navigates) |
+| `tests/client-hooks.test.tsx` | 11 | hash router (default route, navigation, no duplicate history entry), dictation (unsupported browser, interim results ignored, permission denial, unmount stops the microphone), auth provider (session bootstrap + CSRF install, 401 sign-out, logout failure handling, misuse outside the provider) |
+| `tests/client-components.test.tsx` | 14 | action decisions (approve, block requires a reason, failure announced, completion), signal form (trim/mapping, server field errors), intake (empty report blocked, text submission + receipt, rejected report keeps the text), sign-in (failure stays, success navigates), render error boundary (recoverable page, structured log, healthy children untouched) |
 | `tests/ui-primitives.test.tsx` | 5 | busy-button announcement, labelled card vs unlabelled, field hint/error association, alert vs status roles, loading/error/empty/stat markup |
 | `tests/dispatch.test.ts` | 6 | outbound dispatch signing, disabled default, non-2xx, transport failure |
 | `tests/security.test.ts` | 18 | PBKDF2 hashing and wrong-password rejection, malformed/tampered hashes fail closed, session hashing at rest, cookie attributes, cookie parsing (including malformed percent-encoding), rate-limiter budget recovery and bounded bucket map, image magic bytes, MIME allow-list, decoded-size limit, empty payload |
@@ -52,7 +55,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
-bun test             → 266 pass, 0 fail (22 files, 928 assertions, ~16 s)
+bun test             → 269 pass, 0 fail (23 files, 941 assertions, ~16 s)
 bun run build        → success (client 193 kB JS / 17.6 kB CSS, gzip 61 kB / 4.2 kB)
 bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
 live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
@@ -62,7 +65,7 @@ live connector sync  → 30 signals inserted (15 GDACS, 15 TfL); a Jakarta flood
 `.github/workflows/ci.yml` runs the audit, lint, typecheck, tests and build on GitHub-hosted runners (Bun pinned to 1.4.2) for every push
 to `main` and every pull request.
 
-Coverage (`bun test --coverage`): **97.1% lines / 93.9% functions** across `src`, `client` and `scripts`. Core server
+Coverage (`bun test --coverage`): **98.1% lines / 94.2% functions** across `src`, `client` and `scripts`. Core server
 modules are at or near 100% lines (`intake.ts`, `heuristic.ts`, `extractor.ts`, `prompt.ts`, `session.ts`,
 `validate.ts`, `audit.repository.ts`, `actions.repository.ts`, `security.ts`, `live-signals.ts` at 99.1%, `gemini.ts` at
 100%), `client/lib/api.ts` and `client/components/ui.tsx` are at 100% lines, and the client hooks are at 98–100%

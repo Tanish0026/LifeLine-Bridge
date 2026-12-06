@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactElement } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { EmptyState, LoadingState } from './components/ui';
 import { AuthProvider, useAuth } from './lib/useAuth';
@@ -84,7 +85,9 @@ function NotFound(): ReactElement {
 export default function App(): ReactElement {
   return (
     <AuthProvider>
-      <Routes />
+      <ErrorBoundary>
+        <Routes />
+      </ErrorBoundary>
     </AuthProvider>
   );
 }

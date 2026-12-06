@@ -911,3 +911,29 @@ describe('metrics detail', () => {
     expect(refreshed.activeSignals).toBe(1);
   });
 });
+
+describe('global error handling', () => {
+  test('an unexpected failure becomes a generic 500 that leaks no internals', async () => {
+    const { context } = await harness();
+    const session = await signIn(context);
+    // Simulate a defect below the route: the handler must still answer safely.
+    Object.defineProperty(context.incidents, 'listIncidents', {
+      value: () => {
+        throw new Error('cannot open /srv/secrets/lifeline.sqlite: permission denied');
+      },
+    });
+
+    const response = await request(context, '/api/incidents', { cookie: session.cookie });
+    expect(response.status).toBe(500);
+
+    const body = await json<{ error: { code: string; message: string; requestId?: string } }>(response);
+    expect(body.error.code).toBe('internal_error');
+    expect(body.error.message).toContain('Something went wrong on our side');
+    expect(body.error.requestId).toBeTruthy();
+
+    const serialised = JSON.stringify(body);
+    expect(serialised).not.toContain('/srv/secrets');
+    expect(serialised).not.toContain('permission denied');
+    expect(serialised).not.toContain('stack');
+  });
+});

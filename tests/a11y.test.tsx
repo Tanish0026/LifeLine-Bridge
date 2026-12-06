@@ -3,7 +3,7 @@ import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactElement } from 'react';
-import { Window as HappyWindow } from 'happy-dom';
+import { happy, installDom } from './support';
 
 /**
  * Automated accessibility checks. Components are server-rendered into a real
@@ -11,28 +11,7 @@ import { Window as HappyWindow } from 'happy-dom';
  * violation of serious or critical impact.
  */
 
-const happy = new HappyWindow({ url: 'http://localhost/' });
-
-beforeAll(() => {
-  const scope = globalThis as unknown as Record<string, unknown>;
-  scope.window = happy;
-  scope.document = happy.document;
-  scope.navigator = happy.navigator;
-  scope.Node = happy.Node;
-  scope.Element = happy.Element;
-  scope.HTMLElement = happy.HTMLElement;
-  scope.HTMLInputElement = happy.HTMLInputElement;
-  scope.HTMLTextAreaElement = happy.HTMLTextAreaElement;
-  scope.HTMLSelectElement = happy.HTMLSelectElement;
-  scope.Event = happy.Event;
-  scope.CustomEvent = happy.CustomEvent;
-  scope.MutationObserver = happy.MutationObserver;
-  scope.NodeList = happy.NodeList;
-  scope.getComputedStyle = happy.getComputedStyle.bind(happy);
-  scope.requestAnimationFrame = (callback: FrameRequestCallback): number =>
-    setTimeout(() => callback(Date.now()), 0) as unknown as number;
-  scope.cancelAnimationFrame = (id: number): void => clearTimeout(id);
-});
+beforeAll(installDom);
 
 async function audit(element: ReactElement, label: string): Promise<void> {
   happy.document.body.innerHTML = renderToStaticMarkup(element);

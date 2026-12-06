@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { GeminiError, createGeminiClient } from '../src/server/ai/gemini';
 import { EXTRACTION_RESPONSE_SCHEMA } from '../src/server/ai/prompt';
 import { expectRejects, testConfig } from './helpers';
+import { queuedFetchStub } from './support';
 
 const CANDIDATE = {
   candidates: [
@@ -30,25 +31,6 @@ const CANDIDATE = {
   ],
 };
 
-interface Capture {
-  url: string;
-  init: RequestInit;
-}
-
-function stubFetch(responses: (() => Response)[]): { fetchImpl: typeof fetch; calls: Capture[] } {
-  const calls: Capture[] = [];
-  const fetchImpl = ((input: RequestInfo | URL, init?: RequestInit) => {
-    calls.push({
-      url: typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url,
-      init: init ?? {},
-    });
-    const next = responses.shift();
-    if (!next) return Promise.reject(new Error('unexpected extra provider call'));
-    return Promise.resolve(next());
-  }) as unknown as typeof fetch;
-  return { fetchImpl, calls };
-}
-
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
@@ -61,7 +43,7 @@ describe('Gemini transport', () => {
   });
 
   test('sends the key in a header (never the URL) and requests structured output', async () => {
-    const { fetchImpl, calls } = stubFetch([() => jsonResponse(CANDIDATE)]);
+    const { fetchImpl, calls } = queuedFetchStub([() => jsonResponse(CANDIDATE)]);
     const client = createGeminiClient(config, fetchImpl);
     expect(client).not.toBeNull();
 
@@ -89,7 +71,7 @@ describe('Gemini transport', () => {
   });
 
   test('forwards a validated image as inline data alongside the text', async () => {
-    const { fetchImpl, calls } = stubFetch([() => jsonResponse(CANDIDATE)]);
+    const { fetchImpl, calls } = queuedFetchStub([() => jsonResponse(CANDIDATE)]);
     const client = createGeminiClient(config, fetchImpl)!;
 
     await client.extract({
@@ -108,7 +90,10 @@ describe('Gemini transport', () => {
   });
 
   test('retries a 503 once and succeeds on the second attempt', async () => {
-    const { fetchImpl, calls } = stubFetch([() => jsonResponse({ error: 'busy' }, 503), () => jsonResponse(CANDIDATE)]);
+    const { fetchImpl, calls } = queuedFetchStub([
+      () => jsonResponse({ error: 'busy' }, 503),
+      () => jsonResponse(CANDIDATE),
+    ]);
     const client = createGeminiClient(config, fetchImpl)!;
 
     const result = await client.extract({ text: 'flood in Chennai', language: 'en' });
@@ -117,7 +102,7 @@ describe('Gemini transport', () => {
   });
 
   test('does not retry a client error such as 400', async () => {
-    const { fetchImpl, calls } = stubFetch([() => jsonResponse({ error: 'bad request' }, 400)]);
+    const { fetchImpl, calls } = queuedFetchStub([() => jsonResponse({ error: 'bad request' }, 400)]);
     const client = createGeminiClient(config, fetchImpl)!;
 
     let caught: unknown;
@@ -133,7 +118,7 @@ describe('Gemini transport', () => {
   });
 
   test('surfaces a safety block instead of inventing an extraction', async () => {
-    const { fetchImpl } = stubFetch([
+    const { fetchImpl } = queuedFetchStub([
       () => jsonResponse({ promptFeedback: { blockReason: 'SAFETY' } }),
       () => jsonResponse({ promptFeedback: { blockReason: 'SAFETY' } }),
     ]);
@@ -143,7 +128,7 @@ describe('Gemini transport', () => {
   });
 
   test('rejects a response that is not JSON instead of storing free text', async () => {
-    const { fetchImpl } = stubFetch([
+    const { fetchImpl } = queuedFetchStub([
       () => jsonResponse({ candidates: [{ content: { parts: [{ text: 'not json at all' }] }, finishReason: 'STOP' }] }),
       () => jsonResponse({ candidates: [{ content: { parts: [{ text: 'still not json' }] }, finishReason: 'STOP' }] }),
     ]);
@@ -153,7 +138,10 @@ describe('Gemini transport', () => {
   });
 
   test('rejects a response with no candidate', async () => {
-    const { fetchImpl } = stubFetch([() => jsonResponse({ candidates: [] }), () => jsonResponse({ candidates: [] })]);
+    const { fetchImpl } = queuedFetchStub([
+      () => jsonResponse({ candidates: [] }),
+      () => jsonResponse({ candidates: [] }),
+    ]);
     const client = createGeminiClient(config, fetchImpl)!;
 
     await expectRejects(client.extract({ text: 'report', language: 'en' }), /no candidates/);
