@@ -91,13 +91,16 @@ export function useDictation(onTranscript: (transcript: string) => void): Dictat
       recognition.continuous = true;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
-        let transcript = '';
+        // Each final utterance is trimmed before it is joined, so a phrase split
+        // across results does not reach the caller with doubled spaces.
+        const utterances: string[] = [];
         for (let index = event.resultIndex; index < event.results.length; index += 1) {
           const result = event.results[index];
-          if (result?.isFinal) transcript += `${result[0].transcript} `;
+          const utterance = result?.isFinal ? result[0].transcript.trim() : '';
+          if (utterance) utterances.push(utterance);
         }
-        if (transcript.trim()) {
-          onTranscriptRef.current(transcript.trim());
+        if (utterances.length > 0) {
+          onTranscriptRef.current(utterances.join(' '));
           setUsed(true);
         }
       };

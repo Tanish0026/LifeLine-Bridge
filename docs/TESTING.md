@@ -19,7 +19,7 @@ The suite is layered so a failure points at one boundary:
 There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
 with an injected clock and a fetch stub so results are deterministic and offline.
 
-## 2. Inventory (236 tests, 784 assertions)
+## 2. Inventory (266 tests, 928 assertions)
 
 | Suite | Tests | Representative cases |
 |---|---:|---|
@@ -29,7 +29,9 @@ with an injected clock and a fetch stub so results are deterministic and offline
 | `tests/auth-service.test.ts` | 9 | bootstrap idempotency and email normalisation, distinct session tokens, expiry boundary, revocation, expired-session purge |
 | `tests/config.test.ts` | 19 | environment defaults, production cookie/HSTS config, boolean/port/rate-limit/seed/origin parsing, invalid values fail fast, log-level validation |
 | `tests/db.test.ts` | 12 | idempotent migration, schema tables, reset, foreign keys, unique emails, JSON degradation, LIKE escaping, repository metrics and ordering, audit integrity tolerance |
-| `tests/client-lib.test.ts` | 15 | relative/absolute formatting, confidence clamping, label and tone mapping, per-route document titles, CSRF-aware fetch, error envelope mapping, 401 handling, network failure propagation |
+| `tests/client-lib.test.ts` | 16 | relative/absolute formatting, confidence clamping, label and tone mapping, per-route document titles, CSRF-aware fetch, error envelope mapping, 401 handling, network failure propagation, route/method contract for every endpoint wrapper |
+| `tests/client-dom.test.tsx` | 23 | hash router (default route, navigation, no duplicate history entry), dictation (unsupported browser, interim results ignored, permission denial, unmount stops the microphone), auth provider (session bootstrap + CSRF install, 401 sign-out, logout failure handling, misuse outside the provider), action decisions (approve, block requires a reason, failure announced, completion), signal form (trim/mapping, server field errors), intake (empty report blocked, text submission + receipt, rejected report keeps the text), sign-in (failure stays, success navigates) |
+| `tests/ui-primitives.test.tsx` | 5 | busy-button announcement, labelled card vs unlabelled, field hint/error association, alert vs status roles, loading/error/empty/stat markup |
 | `tests/dispatch.test.ts` | 6 | outbound dispatch signing, disabled default, non-2xx, transport failure |
 | `tests/security.test.ts` | 18 | PBKDF2 hashing and wrong-password rejection, malformed/tampered hashes fail closed, session hashing at rest, cookie attributes, cookie parsing (including malformed percent-encoding), rate-limiter budget recovery and bounded bucket map, image magic bytes, MIME allow-list, decoded-size limit, empty payload |
 | `tests/gemini.test.ts` | 8 | provider transport: key in a header (not the URL), response schema/temperature, image inline data, retry on 503, no retry on 400, safety block, non-JSON response, empty candidate |
@@ -42,7 +44,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 | `tests/priority.test.ts` | 6 | band boundaries, log scale cap, S1 for critical life threat, conflicting evidence penalty, factor sum, unknown headcount |
 | `tests/sanitize.test.ts` | 5 | whitespace, control characters/markup, length ceiling, PII redaction, ordinary numbers preserved |
 | `tests/incident-mapper.test.ts` | 7 | row → summary/detail mapping, extraction rebuild for re-analysis, omitted optional coordinates, life-threat boolean, empty JSON arrays |
-| `tests/a11y.test.tsx` | 6 | axe scans of login, intake, intake receipt, queue card, action controls, verification panel |
+| `tests/a11y.test.tsx` | 7 | axe scans of login, intake, intake receipt, queue card, action controls, signal form, verification panel |
 
 ## 3. Results
 
@@ -50,7 +52,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
-bun test             → 236 pass, 0 fail (20 files, 784 assertions, ~14 s)
+bun test             → 266 pass, 0 fail (22 files, 928 assertions, ~16 s)
 bun run build        → success (client 193 kB JS / 17.6 kB CSS, gzip 61 kB / 4.2 kB)
 bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
 live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
@@ -60,11 +62,13 @@ live connector sync  → 30 signals inserted (15 GDACS, 15 TfL); a Jakarta flood
 `.github/workflows/ci.yml` runs the audit, lint, typecheck, tests and build on GitHub-hosted runners (Bun pinned to 1.4.2) for every push
 to `main` and every pull request.
 
-Coverage (`bun test --coverage`): **90.5% lines / 84.5% functions** across `src`, `client` and `scripts`. Core server
+Coverage (`bun test --coverage`): **97.1% lines / 93.9% functions** across `src`, `client` and `scripts`. Core server
 modules are at or near 100% lines (`intake.ts`, `heuristic.ts`, `extractor.ts`, `prompt.ts`, `session.ts`,
 `validate.ts`, `audit.repository.ts`, `actions.repository.ts`, `security.ts`, `live-signals.ts` at 99.1%, `gemini.ts` at
-100%). The weakest areas remain the React pages (exercised by build, component-level axe scans and the live smoke
-journey rather than interaction tests) and branches that require a real browser (Web Speech, file picker).
+100%), `client/lib/api.ts` and `client/components/ui.tsx` are at 100% lines, and the client hooks are at 98–100%
+(`useHashRoute`, `useAuth`, `useDictation`). The remaining uncovered client lines are the branches that need a real
+browser: the `FileReader`/object-URL photo pipeline and the Web Speech constructor itself (the hook's state machine around
+it is exercised with a fake recognition object).
 
 ## 4. Failures found and fixed during development
 

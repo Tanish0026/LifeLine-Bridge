@@ -199,6 +199,17 @@ describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
     );
   });
 
+  test('signal entry form', async () => {
+    const { SignalForm } = await import('../client/components/SignalForm');
+    await audit(
+      <main>
+        <h1>Add a signal</h1>
+        <SignalForm onSaved={() => Promise.resolve()} />
+      </main>,
+      'signal form',
+    );
+  });
+
   test('verification evidence panel', async () => {
     const { AssessmentPanel } = await import('../client/components/AssessmentPanel');
     await audit(

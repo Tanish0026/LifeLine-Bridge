@@ -213,3 +213,77 @@ describe('API client', () => {
     expect(calls[0]?.url).toBe('/api/incidents?status=new&page=2');
   });
 });
+
+describe('API surface', () => {
+  test('every endpoint wrapper targets its documented route and method', async () => {
+    const calls = stubFetch(() => Response.json({}));
+
+    const cases: { label: string; run: () => Promise<unknown>; url: string; method: string }[] = [
+      { label: 'logout', run: () => api.logout(), url: '/api/auth/logout', method: 'POST' },
+      { label: 'me', run: () => api.me(), url: '/api/auth/me', method: 'GET' },
+      { label: 'metrics', run: () => api.metrics(), url: '/api/metrics', method: 'GET' },
+      { label: 'signals', run: () => api.signals(), url: '/api/signals?limit=50', method: 'GET' },
+      { label: 'syncSignals', run: () => api.syncSignals(), url: '/api/signals/sync', method: 'POST' },
+      {
+        label: 'createSignal',
+        run: () =>
+          api.createSignal({
+            kind: 'field',
+            headline: 'Road blocked by a fallen tree',
+            body: '',
+            area: 'Adyar',
+            category: null,
+            severity: 'moderate',
+            observedAt: '2026-06-01T09:00:00.000Z',
+            sourceName: 'Ward officer',
+          }),
+        url: '/api/signals',
+        method: 'POST',
+      },
+      {
+        label: 'verify',
+        run: () => api.verify('incident 1', true, 'Called the ward officer'),
+        url: '/api/incidents/incident%201/verify',
+        method: 'POST',
+      },
+      {
+        label: 'reanalyse',
+        run: () => api.reanalyse('incident-1'),
+        url: '/api/incidents/incident-1/reanalyse',
+        method: 'POST',
+      },
+      {
+        label: 'audit',
+        run: () => api.audit('incident-1'),
+        url: '/api/incidents/incident-1/audit?limit=100',
+        method: 'GET',
+      },
+      {
+        label: 'decideAction',
+        run: () => api.decideAction('incident-1', 'action-1', 'blocked', 'Crew unavailable'),
+        url: '/api/incidents/incident-1/actions/action-1/decision',
+        method: 'POST',
+      },
+      {
+        label: 'completeAction',
+        run: () => api.completeAction('incident-1', 'action-1'),
+        url: '/api/incidents/incident-1/actions/action-1/complete',
+        method: 'POST',
+      },
+      {
+        label: 'submitReport',
+        run: () => api.submitReport({ text: 'Water is rising', sourceType: 'text', language: 'en' }),
+        url: '/api/incidents',
+        method: 'POST',
+      },
+    ];
+
+    for (const testCase of cases) {
+      calls.length = 0;
+      await testCase.run();
+      expect(`${testCase.label} ${calls[0]?.url} ${calls[0]?.init?.method ?? 'GET'}`).toBe(
+        `${testCase.label} ${testCase.url} ${testCase.method}`,
+      );
+    }
+  });
+});
