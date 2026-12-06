@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react';
+import type { VerificationStatus } from '../../src/shared/constants';
 import type { AssessmentCheck, PriorityFactor } from '../../src/shared/schemas';
 import { OUTCOME_LABELS, outcomeTone } from '../lib/badges';
 import { confidencePercent, verificationLabel } from '../lib/format';
+import { FactorList } from './FactorList';
 import { Badge } from './ui';
 
 /**
@@ -16,15 +18,14 @@ export function AssessmentPanel({
 }: {
   checks: AssessmentCheck[];
   confidence: number;
-  status: string;
+  status: VerificationStatus;
   factors: PriorityFactor[];
 }): ReactElement {
   return (
     <div className="assessment">
       <div className="assessment__summary">
         <p>
-          <strong>{confidencePercent(confidence)}</strong> evidence strength ·{' '}
-          {verificationLabel(status as Parameters<typeof verificationLabel>[0])}
+          <strong>{confidencePercent(confidence)}</strong> evidence strength · {verificationLabel(status)}
         </p>
         <progress
           className="meter"
@@ -51,17 +52,7 @@ export function AssessmentPanel({
       {factors.length > 0 ? (
         <details className="disclosure">
           <summary>How the priority score was calculated</summary>
-          <ul className="factor-list">
-            {factors.map((factor) => (
-              <li key={factor.label}>
-                <span>{factor.label}</span>
-                <span className={factor.points >= 0 ? 'factor-list__positive' : 'factor-list__negative'}>
-                  {factor.points >= 0 ? '+' : ''}
-                  {factor.points}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <FactorList factors={factors} />
         </details>
       ) : null}
     </div>

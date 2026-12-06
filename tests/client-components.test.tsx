@@ -450,3 +450,66 @@ describe('ErrorBoundary', () => {
     unmount();
   });
 });
+
+describe('triage confirmation', () => {
+  test('choosing a closing status reveals the confirmation and focuses it', async () => {
+    const { TriageCard } = await import('../client/components/TriageCard');
+    const applied: string[] = [];
+    const { container, unmount } = await mount(
+      <TriageCard
+        status="dispatched"
+        busy={false}
+        onApply={(next) => {
+          applied.push(next);
+          return Promise.resolve();
+        }}
+      />,
+    );
+
+    const select = container.querySelector('#status-select') as HTMLSelectElement;
+    await act(async () => {
+      select.value = 'resolved';
+      // happy-dom's Event is structurally compatible with the DOM Event React listens for.
+      select.dispatchEvent(new happy.Event('change', { bubbles: true }) as unknown as Event);
+      await tick();
+    });
+
+    const confirm = buttonByText(container, 'Confirm resolved');
+    // Focus follows the confirmation, so a keyboard user does not tab blindly.
+    expect(happy.document.activeElement as unknown as HTMLElement).toBe(confirm as unknown as HTMLElement);
+
+    await act(async () => {
+      confirm.click();
+      await tick();
+    });
+    expect(applied).toEqual(['resolved']);
+
+    unmount();
+  });
+
+  test('cancelling returns focus to the status control', async () => {
+    const { TriageCard } = await import('../client/components/TriageCard');
+    const { container, unmount } = await mount(
+      <TriageCard status="dispatched" busy={false} onApply={() => Promise.resolve()} />,
+    );
+
+    const select = container.querySelector('#status-select') as HTMLSelectElement;
+    await act(async () => {
+      select.value = 'duplicate';
+      select.dispatchEvent(new happy.Event('change', { bubbles: true }) as unknown as Event);
+      await tick();
+    });
+
+    await act(async () => {
+      buttonByText(container, 'Cancel').click();
+      await tick();
+    });
+
+    expect(container.querySelector('#status-select')).toBe(select);
+    expect(happy.document.activeElement as unknown as HTMLElement).toBe(select as unknown as HTMLElement);
+    // The confirmation is gone and the control shows the stored status again.
+    expect(container.textContent).not.toContain('Confirm status change');
+
+    unmount();
+  });
+});

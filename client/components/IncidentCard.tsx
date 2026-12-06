@@ -28,9 +28,10 @@ export function IncidentCard({ incident }: { incident: IncidentSummary }): React
           {incident.status === 'duplicate' ? <Badge tone="neutral">Duplicate</Badge> : null}
         </div>
 
-        <h3 className="incident-card__title">
+        {/* h2: the card sits directly under the page h1, so h3 would skip a level. */}
+        <h2 className="incident-card__title">
           <a href={`#/incidents/${incident.id}`}>{incident.title}</a>
-        </h3>
+        </h2>
         <p className="incident-card__summary">{incident.summary}</p>
 
         <dl className="incident-card__facts">

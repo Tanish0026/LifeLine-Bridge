@@ -1,0 +1,105 @@
+/* -------------------------------------------------------- responsive */
+
+@media (max-width: 980px) {
+  .incident-columns,
+  .incident-columns--wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .incident-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .incident-card__meta {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding-left: 0;
+    padding-top: 12px;
+  }
+
+  .fact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-header__inner {
+    gap: 12px;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+  }
+
+  .app-header__account {
+    margin-left: auto;
+  }
+
+  .app-main {
+    padding: 20px 16px 48px;
+  }
+
+  .incident-card__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .page-heading__actions {
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fact-grid,
+  .fact-grid--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .incident-card {
+    padding: 14px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .account__name {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .spinner {
+    animation: none;
+    border-top-color: var(--accent);
+  }
+}
+
+@media (forced-colors: active) {
+  .badge,
+  .btn,
+  .card,
+  .incident-card,
+  .check-list li,
+  .action {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,4 +1,11 @@
-import { cloneElement, isValidElement, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import {
+  cloneElement,
+  forwardRef,
+  isValidElement,
+  type ButtonHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 /**
  * Small, accessible primitives. One implementation per pattern keeps spacing,
@@ -13,9 +20,14 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
-export function Button({ variant = 'secondary', busy = false, children, className = '', ...props }: ButtonProps) {
+/** `ref` is forwarded so callers can move focus to a button they just revealed. */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = 'secondary', busy = false, children, className = '', ...props },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type="button"
       className={`btn btn--${variant} ${className}`.trim()}
       aria-busy={busy || undefined}
@@ -26,7 +38,7 @@ export function Button({ variant = 'secondary', busy = false, children, classNam
       <span>{children}</span>
     </button>
   );
-}
+});
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'critical';
 

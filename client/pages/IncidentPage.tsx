@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { AuditEntry, IncidentDetail } from '../../src/shared/schemas';
-import { INCIDENT_STATUSES, STATUS_LABELS, type IncidentStatus } from '../../src/shared/constants';
+import { STATUS_LABELS, type IncidentStatus } from '../../src/shared/constants';
 import { api } from '../lib/api';
 import { bandTone, verificationTone } from '../lib/badges';
 import { bandLabel, categoryLabel, confidencePercent, formatDateTime, verificationLabel } from '../lib/format';
 import { ActionList } from '../components/ActionList';
 import { AuditTrail } from '../components/AuditTrail';
+import { FactorList } from '../components/FactorList';
+import { TriageCard } from '../components/TriageCard';
 import { VerificationCard } from '../components/VerificationCard';
 import { IncidentFactsCard } from '../components/IncidentFactsCard';
-import { Alert, Badge, Button, Card, ErrorState, Field, LoadingState } from '../components/ui';
-
-const CONFIRM_STATUSES: IncidentStatus[] = ['resolved', 'duplicate'];
+import { Alert, Badge, Button, Card, ErrorState, LoadingState } from '../components/ui';
 
 interface IncidentBundle {
   incident: IncidentDetail;
@@ -28,14 +28,12 @@ export function IncidentPage({ id }: { id: string }): ReactElement {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [statusChoice, setStatusChoice] = useState<IncidentStatus | ''>('');
   const [verifyNote, setVerifyNote] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
   const applyBundle = useCallback((bundle: IncidentBundle) => {
     setIncident(bundle.incident);
     setAudit(bundle.audit);
-    setStatusChoice(bundle.incident.status);
   }, []);
 
   useEffect(() => {
@@ -125,9 +123,6 @@ export function IncidentPage({ id }: { id: string }): ReactElement {
     );
   }
 
-  const requiresConfirmation =
-    statusChoice !== '' && CONFIRM_STATUSES.includes(statusChoice) && statusChoice !== incident.status;
-
   return (
     <div className="stack">
       <nav aria-label="Breadcrumb" className="breadcrumb">
@@ -203,63 +198,14 @@ export function IncidentPage({ id }: { id: string }): ReactElement {
         </div>
 
         <div className="stack">
-          <Card title="Triage">
-            <div className="stack-sm">
-              <Field label="Incident status" htmlFor="status-select">
-                <select
-                  id="status-select"
-                  value={statusChoice}
-                  onChange={(event) => setStatusChoice(event.target.value as IncidentStatus)}
-                >
-                  {INCIDENT_STATUSES.map((option) => (
-                    <option key={option} value={option}>
-                      {STATUS_LABELS[option]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-
-              {requiresConfirmation ? (
-                <Alert tone="warning" title="Confirm status change">
-                  Marking this incident as <strong>{statusChoice}</strong> closes it from the active queue.
-                  <div className="button-row">
-                    <Button variant="danger" busy={busy === 'status'} onClick={() => void applyStatus(statusChoice)}>
-                      Confirm {statusChoice}
-                    </Button>
-                    <Button variant="ghost" onClick={() => setStatusChoice(incident.status)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </Alert>
-              ) : (
-                <Button
-                  variant="secondary"
-                  busy={busy === 'status'}
-                  disabled={statusChoice === '' || statusChoice === incident.status}
-                  onClick={() => void applyStatus(statusChoice || incident.status)}
-                >
-                  Update status
-                </Button>
-              )}
-            </div>
-          </Card>
+          <TriageCard status={incident.status} busy={busy === 'status'} onApply={applyStatus} />
 
           <Card title="Priority" description="Why this report sits where it does.">
             <p className="priority-summary">
               <strong>{incident.priorityScore}</strong> / 100 · {bandLabel(incident.priorityBand)}
             </p>
             <p className="muted">Evidence strength {confidencePercent(incident.confidence)}</p>
-            <ul className="factor-list">
-              {incident.priorityFactors.map((factor) => (
-                <li key={factor.label}>
-                  <span>{factor.label}</span>
-                  <span className={factor.points >= 0 ? 'factor-list__positive' : 'factor-list__negative'}>
-                    {factor.points >= 0 ? '+' : ''}
-                    {factor.points}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <FactorList factors={incident.priorityFactors} />
           </Card>
 
           <AuditTrail entries={audit} />

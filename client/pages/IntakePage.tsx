@@ -176,7 +176,11 @@ export function IntakePage({ signedIn }: { signedIn: boolean }): ReactElement {
               : 'Voice input uses your browser’s speech recognition; nothing is recorded by this app.'}
           </span>
         </div>
-        {dictation.error ? <p className="field__hint">{dictation.error}</p> : null}
+        {dictation.error ? (
+          <p className="field__hint" role="alert">
+            {dictation.error}
+          </p>
+        ) : null}
 
         <hr className="divider" />
 

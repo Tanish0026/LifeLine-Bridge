@@ -259,10 +259,14 @@ export function DashboardPage(): ReactElement {
 
           {data.totalPages > 1 ? (
             <nav className="pagination" aria-label="Pagination">
+              {/* aria-disabled rather than disabled: a disabled control loses
+                  focus, stranding keyboard users after a page change. */}
               <Button
                 variant="secondary"
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                disabled={data.page <= 1}
+                aria-disabled={data.page <= 1}
+                onClick={() => {
+                  if (data.page > 1) setPage((current) => Math.max(1, current - 1));
+                }}
               >
                 Previous page
               </Button>
@@ -271,8 +275,10 @@ export function DashboardPage(): ReactElement {
               </p>
               <Button
                 variant="secondary"
-                onClick={() => setPage((current) => Math.min(data.totalPages, current + 1))}
-                disabled={data.page >= data.totalPages}
+                aria-disabled={data.page >= data.totalPages}
+                onClick={() => {
+                  if (data.page < data.totalPages) setPage((current) => Math.min(data.totalPages, current + 1));
+                }}
               >
                 Next page
               </Button>

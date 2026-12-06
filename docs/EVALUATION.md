@@ -38,17 +38,17 @@ Decided before implementation, derived only from the problem statement.
 | # | Requirement | What it means | How the solution addresses it | Feature / file | Tested by | Evidence |
 |---|---|---|---|---|---|---|
 | 1 | Messy input | Free prose, typos, mixed language, no form fields required | Public textarea, no fixed fields, 4000-char cap | `client/pages/IntakePage.tsx`, `POST /api/incidents` | `api.test.ts` (messy flood/medical/traffic reports) | Live smoke run submitted a messy report and got a structured receipt; a live Gemini run parsed a Hinglish flood report into structured fields |
-| 2 | Multimodal | Voice, photo, and external signals | Browser dictation (Web Speech), photo upload analysed by Gemini or explicitly degraded, **live weather (Open-Meteo), traffic (TfL) and humanitarian alerts (GDACS)**, plus manual signal intake | `IntakePage`, `SignalsPage`, `ai/gemini.ts` (inline image data), `services/verification.ts` | `extractor.test.ts` (photo forwarding), `api.test.ts` (voice source type, signal corroboration), `security.test.ts` (image validation) | Signals matched to reports by area and time; photo path requires `GEMINI_API_KEY` (labelled when absent) |
+| 2 | Multimodal | Voice, photo, and external signals | Browser dictation (Web Speech), photo upload analysed by Gemini or explicitly degraded, **live weather (Open-Meteo), traffic (TfL) and humanitarian alerts (GDACS)**, plus manual signal intake | `IntakePage`, `SignalsPage`, `ai/gemini.ts` (inline image data), `services/verification/` | `extractor.test.ts` (photo forwarding), `api.test.ts` (voice source type, signal corroboration), `security.test.ts` (image validation) | Signals matched to reports by area and time; photo path requires `GEMINI_API_KEY` (labelled when absent) |
 | 3 | Structured output | Typed, validated fields instead of prose | Zod `extractionSchema`; model output re-validated; unknown values stay `null` (the Gemini response schema now marks `peopleAffected` nullable) | `shared/schemas.ts`, `ai/extractor.ts`, `ai/prompt.ts` | `heuristic.test.ts`, `extractor.test.ts` (schema-invalid fallback, nullability contract) | Live probe with no stated headcount returns `peopleAffected: null` instead of an invented number |
-| 4 | Verified | Independent evidence, contradictions surfaced | Four checks: completeness, signal corroboration, live weather, duplicate/conflict scan; status is `unverified` / `corroborated` / `conflicting` / `operator_verified` | `services/verification.ts`, `services/weather.ts` | `verification.test.ts` (14 cases), `api.test.ts` (corroboration end-to-end) | Live Open-Meteo returned real conditions; official “all clear” flips status to `conflicting` |
+| 4 | Verified | Independent evidence, contradictions surfaced | Four checks: completeness, signal corroboration, live weather, duplicate/conflict scan; status is `unverified` / `corroborated` / `conflicting` / `operator_verified` | `services/verification/`, `services/weather.ts` | `verification.test.ts` (14 cases), `api.test.ts` (corroboration end-to-end) | Live Open-Meteo returned real conditions; official “all clear” flips status to `conflicting` |
 | 5 | Life-saving actions | Concrete, prioritised, category-aware response | Deterministic playbooks per category × band, emergency escalation for S1/S2, vulnerable-group support worker, information-gap callback; approved actions can be POSTed to a signed webhook | `services/playbook.ts`, `shared/priority.ts`, `services/dispatch.ts` | `priority.test.ts`, `api.test.ts`, `dispatch.test.ts` (signed hand-off, failed delivery audited) | Receipt lists owners, timeframes and the escalation step; approval emits `action.approved` then `dispatch.sent`/`dispatch.failed` |
 | 6 | Societal benefit | Useful to someone without an account; not a model demo | Public intake, operator queue, no paywall, PII redaction, no auto-dispatch | Whole product | `api.test.ts` (anonymous intake allowed, queue closed) | README §1–2; live smoke journey |
 | 7 | Human accountability | Nothing consequential happens automatically | Actions start as `proposed`; approve/block records actor, time and note; blocking requires a reason; outbound dispatch happens only after approval | `services/incidents.ts`, `components/ActionList.tsx`, `services/dispatch.ts` | `api.test.ts` (decision, re-decision 409, audit), `api-edge.test.ts` (dispatch only on approval) | Audit entries `action.approved` / `action.blocked`, plus `dispatch.sent` / `dispatch.failed` |
-| 8 | Explainability | Why is this S1? Why is it “verified”? | Per-factor priority breakdown; each check returns a reason; evidence percentage | `priority.ts`, `verification.ts`, `AssessmentPanel.tsx` | `priority.test.ts` (factor sum, boundaries), `verification.test.ts` | UI shows “+12 immediate danger to life”, check details and contradictions |
+| 8 | Explainability | Why is this S1? Why is it “verified”? | Per-factor priority breakdown; each check returns a reason; evidence percentage | `priority.ts`, `verification/`, `AssessmentPanel.tsx` | `priority.test.ts` (factor sum, boundaries), `verification.test.ts` | UI shows “+12 immediate danger to life”, check details and contradictions |
 | 9 | Persistence + audit | Nothing lost between requests; reconstruct decisions | SQLite schema with indexes; append-only `audit_log`; four entries per intake | `db/schema.sql`, `db/audit.repository.ts` | `api.test.ts` (audit trail assertions), `security.test.ts` | Restarting the server preserves incidents |
 | 10 | Security/privacy | Protect people reporting emergencies | PBKDF2-SHA256, server-side sessions, CSRF + Origin, parameterised SQL, sanitisation, PII redaction, upload sniffing, per-address/per-account/per-operator rate limits, CSP | see [SECURITY.md](SECURITY.md) | `security.test.ts`, `hardening.test.ts`, `api.test.ts` | 21 security tests + header checks in smoke |
-| 11 | Accessible UI | Usable with keyboard/screen reader/mobile | Semantic landmarks, labelled controls, focus rings, 44 px targets, text+colour status, reduced motion, responsive breakpoints | `client/**`, `styles.css` | `a11y.test.tsx` (5 axe scans) | Zero serious/critical axe violations |
-| 12 | Tests + docs | Verifiable by another engineer | 285 automated tests, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `docs/**`, `scripts/smoke.ts` | `bun test`, `bun run test:smoke` | 285 pass / 0 fail; SMOKE PASSED |
+| 11 | Accessible UI | Usable with keyboard/screen reader/mobile | Semantic landmarks, labelled controls, focus rings, 44 px targets, text+colour status, reduced motion, responsive breakpoints | `client/**`, `client/styles/**` | `a11y.test.tsx` (8 axe scans) | Zero axe violations at any impact, not only serious/critical |
+| 12 | Tests + docs | Verifiable by another engineer | 288 automated tests, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `docs/**`, `scripts/smoke.ts` | `bun test`, `bun run test:smoke` | 288 pass / 0 fail; SMOKE PASSED |
 
 ## 3. Alignment audit: what is *not* claimed
 
@@ -92,7 +92,7 @@ needs a receiving endpoint). G8 remains a deployment concern rather than a proto
 | Problem Statement Alignment | 25 | **24** | End-to-end pipeline is real, live traffic/news now corroborate reports, approved actions can leave the system; photo evidence is not retained, signal independence is not enforced, uploads are single-artefact |
 | Security | 15 | **14** | Strong auth/CSRF/SQL/XSS posture, PBKDF2 with constant-time checks, per-address + per-account + per-operator limits, dependency audit in CI; no MFA/SSO, in-process limiter, single-node database |
 | Efficiency | 12 | **11** | Concurrent evidence checks, batched writes, parallel aggregates, indexes, caching, small bundle; mutations still refetch, no load test, weather adds up to 4 s on intake |
-| Testing | 13 | **13** | 285 tests/978 assertions, 98.1% lines / 95.2% functions behind a per-area coverage gate, provider/connector/D1-adapter contracts, DOM-level interaction tests for routing, dictation, auth, intake and approvals, real smoke journey in CI, live Gemini and live feeds exercised; no cross-browser (Playwright) automation |
+| Testing | 13 | **13** | 288 tests/984 assertions, 98.1% lines / 95.1% functions behind a per-area coverage gate, provider/connector/D1-adapter contracts, DOM-level interaction tests for routing, dictation, auth, intake and approvals, real smoke journey in CI, live Gemini and live feeds exercised; no cross-browser (Playwright) automation |
 | Accessibility | 10 | **9** | Axe-clean components, route focus + document titles, labelled/associated errors, keyboard/reduced-motion work; no manual screen-reader/zoom pass |
 | **Total** | **100** | **95** | |
 
@@ -104,10 +104,13 @@ in the project); **ESLint 9 flat config with type-aware rules, React hooks and j
   every push and PR; one-way dependencies
 (`routes → services → db/ai → shared`); single responsibility per module; validated central configuration with no
 `process.env` reads elsewhere; parameterised SQL; no dead exports after a deliberate sweep; meaningful comments only on
-non-obvious rules; 285 tests in ~16 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
-incident page was split into `IncidentFactsCard` and `AuditTrail`, the signal page was split into `SignalForm` and
-`SignalList` (page down to 143 lines), and audit event names now come from the shared `AUDIT_EVENTS` map instead of
-repeated string literals.
+non-obvious rules; 288 tests in ~19 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
+incident page was split into `IncidentFactsCard`, `TriageCard`, `FactorList` and `AuditTrail`, the signal page was split
+into `SignalForm` and `SignalList` (page down to 143 lines), and audit event names now come from the shared
+`AUDIT_EVENTS` map instead of repeated string literals. The 1,428-line stylesheet is now an entry point that imports
+twelve concern-scoped modules under `client/styles/` (tokens, shell, layout, components, controls, feedback, incidents,
+assessment, actions, states, pages, responsive); the build emits the identical CSS asset hash, so the split changed no
+rule and no order.
 
 Structure, after the quality pass: the verification engine is a `services/verification/` package with one module per
 check (`completeness`, `corroboration`, `duplicate`, `weather-check`), the scoring and status rules in `rules.ts`, the
@@ -117,12 +120,14 @@ composition root is split into `container.ts` (wiring), `http/error-handler.ts`,
 trail is a pure `buildIntakeTrail` builder; the largest source file in the project is now `ai/heuristic.ts` at 353 lines,
 and coverage is gated per area (`scripts/coverage-gate.ts` in CI) because Bun's built-in floor is per file.
 
-Weaknesses: `client/styles.css` is still a single 1,428-line file; Bun's coverage threshold is per file, so the gate is a
-script rather than a flag; the static-asset adapter is Bun-only and the Worker fetch path is not exercised in workerd
-(the Worker uses `env.ASSETS`, and its D1 adapter is now unit-tested against a fake binding).
+Weaknesses: Bun's coverage threshold is per file, so the gate is a script rather than a flag; the static-asset adapter is
+Bun-only and the Worker fetch path is not exercised in workerd (the Worker uses `env.ASSETS`, and its D1 adapter is
+unit-tested against a fake binding); the two data-fetching pages (`DashboardPage`, `IncidentPage`) still hand-roll their
+abort/loading machinery instead of sharing one hook, because extracting it would touch paths with only HTTP-level
+coverage.
 
-Next steps: split the stylesheet by component with `@import` layers; run the worker under `wrangler dev` in CI; add a
-Playwright happy path.
+Next steps: run the worker under `wrangler dev` in CI; add a Playwright happy path; extract a shared request hook once
+the two pages have DOM tests of their own.
 
 ### Problem Statement Alignment — 24/25
 
@@ -186,14 +191,16 @@ mutations to avoid refetching; add a scheduled feed sync; add a k6/autocannon pr
 
 ### Testing — 13/13
 
-Strengths: 285 tests / 978 assertions across unit, integration, API, security, provider-contract, connector, D1-adapter,
-static-asset and accessibility; tests run against the production composition root with in-memory SQLite; deterministic
+Strengths: 288 tests / 984 assertions across unit, integration, API, security, provider-contract, connector, D1-adapter,
+static-asset and accessibility (axe scans now fail on any impact level, and focus behaviour of the triage confirmation
+is asserted directly); tests run against the production composition root with in-memory SQLite; deterministic
 clock; negative and edge cases included (empty input, oversized body, wrong CSRF, foreign Origin, cross-incident ids,
 malformed hashes, oversized images, dry weather, all-clear contradiction, encoded path traversal); provider transport
 is tested directly (header key, retry/no-retry, safety block, invalid JSON); connectors are tested for mapping, dedupe,
 failure isolation and disabled behaviour; the deployed D1 adapter is tested against a fake binding, including the
 stale-table rebuild; the smoke script caught a real broken single-origin server and is part of CI; 98.1% line / 95.2%
-function coverage across `src/` and `client/`, enforced by a per-area gate on every push and PR.
+function coverage across `src/` and `client/` (client: 95.5% lines / 89.9% functions), enforced by a per-area gate on
+every push and PR.
 
 Weaknesses: no automated browser interaction test (clicking through the console), only component-level axe scans and
 the HTTP smoke journey; client pages are otherwise covered by the build; no load/performance test; the automated Gemini
@@ -250,6 +257,7 @@ with a filename-free description and provide a text alternative for each check i
 | Login throttling was only per IP, and the configured mutation budget was never applied | Added a per-account login budget and a per-operator authenticated mutation budget | `hardening.test.ts` (3 tests) |
 | Verification and intake writes paid avoidable round trips | Evidence checks run concurrently; actions and four audit rows each use one multi-row insert; metrics aggregates run in parallel | Full suite; intake still 100% line-covered |
 | The verification service, composition root and client-IP hand-off had grown into single large units, and coverage was measured but not enforced | Split verification into one module per check plus `rules`/`text`/`deps`; extracted `container.ts`, `http/error-handler.ts`, `http/serve-client.ts`, `http/client-ip.ts` and the pure `buildIntakeTrail`; added `scripts/coverage-gate.ts` (per-area floors over the lcov report) to `test:coverage` and CI, plus D1-adapter, weather-branch and client-IP tests | `bun run test:coverage` → 285 pass, gate passes; lint/typecheck/build clean |
+| The stylesheet had grown to 1,428 lines, the incident page carried triage and priority markup inline, and the axe gate ignored moderate findings such as skipped heading levels | Split the stylesheet into twelve `@import`ed modules under `client/styles/` (verified by an identical built CSS content hash); extracted `FactorList` and a focus-managed `TriageCard`; fixed the queue card heading level; announced dictation errors; moved focus after a failed sign-in and onto the receipt heading; made pagination use `aria-disabled` so focus survives a page change; tightened `a11y.test.tsx` to fail on any axe impact and added two focus-behaviour tests | `bun run test:coverage` → 288 pass, gate passes; built CSS hash unchanged; lint/typecheck/format clean |
 
 ## 6. Honest summary
 

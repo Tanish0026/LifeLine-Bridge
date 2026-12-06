@@ -22,12 +22,12 @@ async function audit(element: ReactElement, label: string): Promise<void> {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] },
   });
 
-  const serious = results.violations.filter(
-    (violation) => violation.impact === 'serious' || violation.impact === 'critical',
-  );
+  // Every violation counts, not only serious/critical: heading-order and other
+  // moderate rules are exactly the ones a manual audit would flag.
+  const violations = results.violations;
 
-  if (serious.length > 0) {
-    const summary = serious
+  if (violations.length > 0) {
+    const summary = violations
       .map(
         (violation) => `${violation.id} (${violation.impact}): ${violation.nodes.map((node) => node.html).join(' | ')}`,
       )
@@ -35,7 +35,7 @@ async function audit(element: ReactElement, label: string): Promise<void> {
     throw new Error(`Accessibility violations in ${label}:\n${summary}`);
   }
 
-  expect(serious).toHaveLength(0);
+  expect(violations).toHaveLength(0);
 }
 
 describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
@@ -151,7 +151,9 @@ describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
     const { ActionList } = await import('../client/components/ActionList');
     await audit(
       <main>
-        <h1>Response actions</h1>
+        <h1>Incident detail</h1>
+        {/* Mirrors the page: the list lives inside a card whose title is the h2. */}
+        <h2>Response actions</h2>
         <ActionList
           actions={[
             {
@@ -186,6 +188,17 @@ describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
         <SignalForm onSaved={() => Promise.resolve()} />
       </main>,
       'signal form',
+    );
+  });
+
+  test('triage card with status control', async () => {
+    const { TriageCard } = await import('../client/components/TriageCard');
+    await audit(
+      <main>
+        <h1>Incident detail</h1>
+        <TriageCard status="dispatched" busy={false} onApply={() => Promise.resolve()} />
+      </main>,
+      'triage card',
     );
   });
 

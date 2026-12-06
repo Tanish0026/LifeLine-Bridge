@@ -1,0 +1,120 @@
+/* ------------------------------------------------------------ intake */
+
+.intake {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 40px;
+  align-items: start;
+  padding-top: 12px;
+}
+
+.auth-layout__intro h1 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  max-width: 22ch;
+}
+
+.auth-layout__intro p {
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.feature-list {
+  list-style: none;
+  margin: 20px 0;
+  padding: 0;
+}
+
+.feature-list li {
+  position: relative;
+  padding-left: 26px;
+  margin-bottom: 10px;
+  color: var(--ink-soft);
+}
+
+.feature-list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.receipt-title {
+  font-size: 1.2rem;
+  margin: 8px 0;
+}
+
+.photo-preview {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+
+.photo-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+}
+
+.steps {
+  padding-left: 20px;
+  color: var(--ink-soft);
+}
+
+.steps li {
+  margin-bottom: 10px;
+}
+
+.steps li::marker {
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+/* ----------------------------------------------------------- signals */
+
+.signal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.signal-list li {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+
+.signal-list li:first-child {
+  padding-top: 0;
+}
+
+.signal-list li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.signal-list__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.signal-list h3 {
+  margin: 6px 0 4px;
+  font-size: 0.96rem;
+}
+
+.signal-list p {
+  margin: 0 0 4px;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}

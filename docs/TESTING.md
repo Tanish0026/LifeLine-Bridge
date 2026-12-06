@@ -21,7 +21,7 @@ Client and provider suites share one harness (`tests/support.ts`): a single happ
 There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
 with an injected clock and a fetch stub so results are deterministic and offline.
 
-## 2. Inventory (285 tests, 978 assertions)
+## 2. Inventory (288 tests, 984 assertions)
 
 | Suite | Tests | Representative cases |
 |---|---:|---|
@@ -33,7 +33,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 | `tests/db.test.ts` | 12 | idempotent migration, schema tables, reset, foreign keys, unique emails, JSON degradation, LIKE escaping, repository metrics and ordering, audit integrity tolerance |
 | `tests/client-lib.test.ts` | 16 | relative/absolute formatting, confidence clamping, label and tone mapping, per-route document titles, CSRF-aware fetch, error envelope mapping, 401 handling, network failure propagation, route/method contract for every endpoint wrapper |
 | `tests/client-hooks.test.tsx` | 11 | hash router (default route, navigation, no duplicate history entry), dictation (unsupported browser, interim results ignored, permission denial, unmount stops the microphone), auth provider (session bootstrap + CSRF install, 401 sign-out, logout failure handling, misuse outside the provider) |
-| `tests/client-components.test.tsx` | 14 | action decisions (approve, block requires a reason, failure announced, completion), signal form (trim/mapping, server field errors), intake (empty report blocked, text submission + receipt, rejected report keeps the text), sign-in (failure stays, success navigates), render error boundary (recoverable page, structured log, healthy children untouched) |
+| `tests/client-components.test.tsx` | 16 | action decisions (approve, block requires a reason, failure announced, completion), signal form (trim/mapping, server field errors), intake (empty report blocked, text submission + receipt, rejected report keeps the text), sign-in (failure stays, success navigates), triage confirmation (focus moves to the destructive button, cancel returns focus to the select), render error boundary (recoverable page, structured log, healthy children untouched) |
 | `tests/ui-primitives.test.tsx` | 5 | busy-button announcement, labelled card vs unlabelled, field hint/error association, alert vs status roles, loading/error/empty/stat markup |
 | `tests/dispatch.test.ts` | 6 | outbound dispatch signing, disabled default, non-2xx, transport failure |
 | `tests/security.test.ts` | 18 | PBKDF2 hashing and wrong-password rejection, malformed/tampered hashes fail closed, session hashing at rest, cookie attributes, cookie parsing (including malformed percent-encoding), rate-limiter budget recovery and bounded bucket map, image magic bytes, MIME allow-list, decoded-size limit, empty payload |
@@ -47,7 +47,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 | `tests/priority.test.ts` | 6 | band boundaries, log scale cap, S1 for critical life threat, conflicting evidence penalty, factor sum, unknown headcount |
 | `tests/sanitize.test.ts` | 5 | whitespace, control characters/markup, length ceiling, PII redaction, ordinary numbers preserved |
 | `tests/incident-mapper.test.ts` | 7 | row → summary/detail mapping, extraction rebuild for re-analysis, omitted optional coordinates, life-threat boolean, empty JSON arrays |
-| `tests/a11y.test.tsx` | 7 | axe scans of login, intake, intake receipt, queue card, action controls, signal form, verification panel |
+| `tests/a11y.test.tsx` | 8 | axe scans of login, intake, intake receipt, queue card, action controls, signal form, triage card and verification panel; **any** impact level fails the run, not only serious/critical |
 | `tests/weather-check.test.ts` | 8 | fire supported by heat and by wind, calm fire caution, severe-rain structural support, high-wind traffic support, mild-weather caution, not-applicable hazard, provider returns nothing, weather disabled |
 | `tests/d1-adapter.test.ts` | 3 | D1 parameter binding and metadata mapping (the deployed Worker adapter), idempotent migration, pre-intake table shape rebuilt child-before-parent |
 | `tests/client-ip.test.ts` | 4 | trusted address header, spoofed forwarding headers stripped, `unknown` fallback, incoming request left untouched |
@@ -58,8 +58,8 @@ with an injected clock and a fetch stub so results are deterministic and offline
 bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
-bun test             → 285 pass, 0 fail (26 files, 978 assertions, ~16 s)
-bun run test:coverage→ coverage gate passes (server lines 99.1%, client lines 95.4%, overall 98.1% / 95.2%)
+bun test             → 288 pass, 0 fail (26 files, 984 assertions, ~19 s)
+bun run test:coverage→ coverage gate passes (server lines 99.1%, client lines 95.5%, overall 98.1% / 95.1%)
 bun run build        → success (client 194.9 kB JS / 17.6 kB CSS, gzip 61.5 kB / 4.2 kB)
 bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
 live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
@@ -69,10 +69,10 @@ live connector sync  → 30 signals inserted (15 GDACS, 15 TfL); a Jakarta flood
 `.github/workflows/ci.yml` runs the audit, lint, typecheck, tests and build on GitHub-hosted runners (Bun pinned to 1.4.2) for every push
 to `main` and every pull request.
 
-Coverage (`bun run test:coverage`): **98.1% lines / 95.2% functions** across `src`, `client` and `scripts`, and the run
+Coverage (`bun run test:coverage`): **98.1% lines / 95.1% functions** across `src`, `client` and `scripts`, and the run
 fails if any area drops below its floor (`scripts/coverage-gate.ts` reads the lcov report, because Bun's own threshold is
 per file and cannot express an area floor): `src/server` 96% lines / 93% functions, `src/shared` 97% / 95%, `client` 88%
-/ 80%. Measured: server 99.1% / 97.2%, shared 97.9% / 100%, client 95.4% / 89.8%. Core server
+/ 80%. Measured: server 99.1% / 97.2%, shared 97.9% / 100%, client 95.5% / 89.9%. Core server
 modules are at or near 100% lines (`intake.ts`, `heuristic.ts`, `extractor.ts`, `prompt.ts`, `session.ts`,
 `validate.ts`, `audit.repository.ts`, `actions.repository.ts`, `security.ts`, `live-signals.ts` at 99.1%, `gemini.ts` at
 100%), `client/lib/api.ts` and `client/components/ui.tsx` are at 100% lines, and the client hooks are at 98–100%
@@ -104,7 +104,10 @@ The suite is not decorative — these were genuine defects it exposed:
    no rule suppression. Lint and the live UI were both re-verified.
 8. **A control-character regex and a misleading character class** were replaced with explicit code-point filters and
    Unicode property escapes (`\p{L}\p{N}`) rather than silencing the rules.
-9. **A photo-only report was labelled “conflicting”** because any failed check counted as a contradiction. Missing
+9. **The queue's incident cards used `h3` directly under the page `h1`**, skipping a heading level for screen-reader
+   navigation. Found only after the axe gate was tightened to fail on every impact level (it had passed as a *moderate*
+   finding); the card title is now an `h2` styled by class, so nothing visual changed.
+10. **A photo-only report was labelled “conflicting”** because any failed check counted as a contradiction. Missing
    facts are uncertainty, not counter-evidence: only a failing corroboration check can now produce `conflicting`, and
    completeness failure yields `unverified`. Found while reading the live queue; covered by a unit test and confirmed
    by re-analysing the stored incident through the API (`conflicting` → `unverified`).

@@ -41,8 +41,9 @@ Single deployable unit, layered, no microservices.
 |---|---|---|
 | `routes/*` | HTTP shape, auth middleware, status codes | Contain domain rules |
 | `services/intake.ts` | Orchestrate extract → assess → rank → persist → plan | Call HTTP directly (facade boundary) |
-| `services/verification.ts` | Pure-ish assessment rules and evidence scoring | Mutate incidents |
+| `services/verification/` | One module per evidence check (completeness, corroboration, duplicate, weather) plus `rules` and `text` helpers; `index.ts` only conducts | Mutate incidents |
 | `services/playbook.ts` | Deterministic action proposals | Dispatch anything |
+| `container.ts` / `http/*` | Composition root, error mapping, static client, trusted client-IP hand-off | Contain domain rules |
 | `services/incidents.ts` | State transitions, action decisions, audit | Trust ids from the client |
 | `ai/extractor.ts` | Engine selection, schema validation, normalisation | Leak provider errors to users |
 | `ai/heuristic.ts` | Offline extraction | Guess unknown facts |

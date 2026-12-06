@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/useAuth';
 import { navigateTo } from '../lib/useHashRoute';
@@ -11,6 +11,14 @@ export function LoginPage(): ReactElement {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // The alert announces the failure; focus then moves to the field to fix so a
+  // keyboard user is not left at the bottom of the form guessing.
+  useEffect(() => {
+    if (!error) return;
+    const target = fields.email ? 'email' : fields.password ? 'password' : null;
+    if (target) document.getElementById(target)?.focus();
+  }, [error, fields]);
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();

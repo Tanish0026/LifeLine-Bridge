@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { CATEGORY_LABELS } from '../../src/shared/constants';
 import type { IntakeReceipt } from '../../src/shared/schemas';
 import { OUTCOME_LABELS, bandTone, outcomeTone, verificationTone } from '../lib/badges';
@@ -20,12 +20,20 @@ export function IntakeReceiptCard({
   signedIn: boolean;
   onReset: () => void;
 }): ReactElement {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // Submitting replaces the form with this receipt; the focused submit button
+  // is gone, so focus moves to the new heading instead of falling to <body>.
+  useEffect(() => headingRef.current?.focus(), []);
+
   return (
     <div className="stack intake">
       <header className="page-heading">
         <div>
           <p className="eyebrow">Report received</p>
-          <h1>Your report is in the response queue</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            Your report is in the response queue
+          </h1>
           <p className="page-heading__lede">
             Reference <code>{receipt.id.slice(0, 8)}</code>. A coordinator reviews every report before any action is
             dispatched. If this is a life-threatening emergency, call your local emergency number now.

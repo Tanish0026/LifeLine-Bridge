@@ -1,0 +1,70 @@
+/* ------------------------------------------------------------ states */
+
+.state {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 32px 20px;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.state p {
+  margin: 0 auto 8px;
+  max-width: 56ch;
+}
+
+.state__title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.state--error {
+  border-style: solid;
+  border-color: #f6c9c4;
+  background: var(--critical-soft);
+  color: var(--critical);
+}
+
+.state--loading p {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.spinner--inline {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.pagination p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
