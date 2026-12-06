@@ -3,6 +3,7 @@ import { LIMITS } from '../shared/constants';
 import { loadConfig, ConfigError } from './config';
 import { openSqliteDatabase } from './db/sqlite';
 import { createServerContext } from './app';
+import { requestWithClientIp } from './http/client-ip';
 import { createFileAssets } from './http/static-assets';
 import { logger } from './logger';
 
@@ -44,11 +45,7 @@ async function main(): Promise<void> {
     // cannot bypass the application-level size check.
     maxRequestBodySize: LIMITS.maxRequestBytes,
     async fetch(request, srv) {
-      const headers = new Headers(request.headers);
-      headers.set('x-client-ip', srv.requestIP(request)?.address ?? 'unknown');
-      headers.delete('x-forwarded-for');
-      headers.delete('x-real-ip');
-      return context.app.fetch(new Request(request, { headers }));
+      return context.app.fetch(requestWithClientIp(request, srv.requestIP(request)?.address));
     },
   });
 

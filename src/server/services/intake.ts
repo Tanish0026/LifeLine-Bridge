@@ -1,4 +1,3 @@
-import { AUDIT_EVENTS } from '../../shared/audit-events';
 import { LIMITS, type IntakeSource } from '../../shared/constants';
 import type { IncidentDetail, IntakeInput } from '../../shared/schemas';
 import { redactPersonalData, sanitizeText } from '../../shared/sanitize';
@@ -9,6 +8,7 @@ import type { IncidentRepository } from '../db/incidents.repository';
 import type { SignalRepository } from '../db/signals.repository';
 import { AppError } from '../errors';
 import { toIncidentDetail } from './incident-mapper';
+import { buildIntakeTrail } from './intake-audit';
 import { buildPlaybook } from './playbook';
 import { priorityFor } from './priority';
 import { assessReport } from './verification';
@@ -144,51 +144,23 @@ export async function intakeReport(
   await deps.actions.createMany(plannedActions);
 
   // One insert for the whole intake trail rather than four sequential writes.
-  await deps.audit.appendMany([
-    {
-      entity: 'incident',
-      entityId: incidentId,
-      event: AUDIT_EVENTS.reportReceived,
+  await deps.audit.appendMany(
+    buildIntakeTrail({
+      incidentId,
       actor,
-      at: receivedAtIso,
-      detail: { sourceType, language: input.language, hasPhoto: Boolean(photo), textLength: cleanText.length },
-    },
-    {
-      entity: 'incident',
-      entityId: incidentId,
-      event: AUDIT_EVENTS.reportExtracted,
-      actor: `engine:${outcome.engine}`,
-      at: receivedAtIso,
-      detail: {
-        engine: outcome.engine,
-        note: outcome.note,
-        category: extraction.category,
-        severity: extraction.severity,
-      },
-    },
-    {
-      entity: 'incident',
-      entityId: incidentId,
-      event: AUDIT_EVENTS.reportAssessed,
-      actor: 'system:verification',
-      at: receivedAtIso,
-      detail: {
-        verificationStatus: assessment.verificationStatus,
-        confidence: assessment.confidence,
-        checks: assessment.checks.map((check) => ({ id: check.id, outcome: check.outcome })),
-        priorityScore: priority.score,
-        priorityBand: priority.band,
-      },
-    },
-    {
-      entity: 'incident',
-      entityId: incidentId,
-      event: AUDIT_EVENTS.actionsProposed,
-      actor: 'system:playbook',
-      at: receivedAtIso,
-      detail: { count: plannedActions.length },
-    },
-  ]);
+      receivedAtIso,
+      sourceType,
+      language: input.language,
+      hasPhoto: Boolean(photo),
+      textLength: cleanText.length,
+      engine: outcome.engine,
+      engineNote: outcome.note,
+      extraction,
+      assessment,
+      priority,
+      actionCount: plannedActions.length,
+    }),
+  );
 
   const created = await deps.incidents.findById(incidentId);
   if (!created) {

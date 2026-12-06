@@ -48,7 +48,7 @@ Decided before implementation, derived only from the problem statement.
 | 9 | Persistence + audit | Nothing lost between requests; reconstruct decisions | SQLite schema with indexes; append-only `audit_log`; four entries per intake | `db/schema.sql`, `db/audit.repository.ts` | `api.test.ts` (audit trail assertions), `security.test.ts` | Restarting the server preserves incidents |
 | 10 | Security/privacy | Protect people reporting emergencies | PBKDF2-SHA256, server-side sessions, CSRF + Origin, parameterised SQL, sanitisation, PII redaction, upload sniffing, per-address/per-account/per-operator rate limits, CSP | see [SECURITY.md](SECURITY.md) | `security.test.ts`, `hardening.test.ts`, `api.test.ts` | 21 security tests + header checks in smoke |
 | 11 | Accessible UI | Usable with keyboard/screen reader/mobile | Semantic landmarks, labelled controls, focus rings, 44 px targets, text+colour status, reduced motion, responsive breakpoints | `client/**`, `styles.css` | `a11y.test.tsx` (5 axe scans) | Zero serious/critical axe violations |
-| 12 | Tests + docs | Verifiable by another engineer | 269 automated tests, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `docs/**`, `scripts/smoke.ts` | `bun test`, `bun run test:smoke` | 269 pass / 0 fail; SMOKE PASSED |
+| 12 | Tests + docs | Verifiable by another engineer | 285 automated tests, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `docs/**`, `scripts/smoke.ts` | `bun test`, `bun run test:smoke` | 285 pass / 0 fail; SMOKE PASSED |
 
 ## 3. Alignment audit: what is *not* claimed
 
@@ -88,11 +88,11 @@ needs a receiving endpoint). G8 remains a deployment concern rather than a proto
 
 | Parameter | Weight | Score | Justification |
 |---|---:|---:|---|
-| Code Quality | 25 | **24** | Clean layering, strict TS, Prettier + ESLint at zero warnings, full CI, shared audit vocabulary, split incident page; coverage is reported but not gated, two service modules are still large |
+| Code Quality | 25 | **24** | Clean layering, strict TS, Prettier + ESLint at zero warnings, full CI, shared audit vocabulary, coverage gated per area, no module above 353 lines; the stylesheet is still one large file and the Worker path is not run in workerd |
 | Problem Statement Alignment | 25 | **24** | End-to-end pipeline is real, live traffic/news now corroborate reports, approved actions can leave the system; photo evidence is not retained, signal independence is not enforced, uploads are single-artefact |
 | Security | 15 | **14** | Strong auth/CSRF/SQL/XSS posture, PBKDF2 with constant-time checks, per-address + per-account + per-operator limits, dependency audit in CI; no MFA/SSO, in-process limiter, single-node database |
 | Efficiency | 12 | **11** | Concurrent evidence checks, batched writes, parallel aggregates, indexes, caching, small bundle; mutations still refetch, no load test, weather adds up to 4 s on intake |
-| Testing | 13 | **13** | 269 tests/941 assertions, 98.1% lines / 94.2% functions, provider/connector/static-asset contracts, DOM-level interaction tests for routing, dictation, auth, intake and approvals, real smoke journey in CI, live Gemini and live feeds exercised; no cross-browser (Playwright) automation |
+| Testing | 13 | **13** | 285 tests/978 assertions, 98.1% lines / 95.2% functions behind a per-area coverage gate, provider/connector/D1-adapter contracts, DOM-level interaction tests for routing, dictation, auth, intake and approvals, real smoke journey in CI, live Gemini and live feeds exercised; no cross-browser (Playwright) automation |
 | Accessibility | 10 | **9** | Axe-clean components, route focus + document titles, labelled/associated errors, keyboard/reduced-motion work; no manual screen-reader/zoom pass |
 | **Total** | **100** | **95** | |
 
@@ -104,18 +104,25 @@ in the project); **ESLint 9 flat config with type-aware rules, React hooks and j
   every push and PR; one-way dependencies
 (`routes → services → db/ai → shared`); single responsibility per module; validated central configuration with no
 `process.env` reads elsewhere; parameterised SQL; no dead exports after a deliberate sweep; meaningful comments only on
-non-obvious rules; 269 tests in ~16 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
+non-obvious rules; 285 tests in ~16 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
 incident page was split into `IncidentFactsCard` and `AuditTrail`, the signal page was split into `SignalForm` and
 `SignalList` (page down to 143 lines), and audit event names now come from the shared `AUDIT_EVENTS` map instead of
 repeated string literals.
 
-Weaknesses: coverage is reported, not gated (Bun's threshold is per file, so a global floor would fail on the UI pages);
-`client/pages/IncidentPage.tsx` (329 lines) and `src/server/services/verification.ts` (370 lines) are still the largest
-units; the static-asset adapter is Bun-only and is not exercised in workerd (the Worker uses `env.ASSETS`); client
-coverage is reported without a floor.
+Structure, after the quality pass: the verification engine is a `services/verification/` package with one module per
+check (`completeness`, `corroboration`, `duplicate`, `weather-check`), the scoring and status rules in `rules.ts`, the
+area-matching helpers in `text.ts` and `assessReport` as a ten-line conductor — so no file in it exceeds ~90 lines; the
+composition root is split into `container.ts` (wiring), `http/error-handler.ts`, `http/serve-client.ts` and
+`http/client-ip.ts` (the trusted address hand-off both entrypoints share, previously duplicated); the intake audit
+trail is a pure `buildIntakeTrail` builder; the largest source file in the project is now `ai/heuristic.ts` at 353 lines,
+and coverage is gated per area (`scripts/coverage-gate.ts` in CI) because Bun's built-in floor is per file.
 
-Next steps: split the incident service into assessment/action collaborators; add a per-file coverage floor for the
-server modules; run the worker under `wrangler dev` in CI.
+Weaknesses: `client/styles.css` is still a single 1,428-line file; Bun's coverage threshold is per file, so the gate is a
+script rather than a flag; the static-asset adapter is Bun-only and the Worker fetch path is not exercised in workerd
+(the Worker uses `env.ASSETS`, and its D1 adapter is now unit-tested against a fake binding).
+
+Next steps: split the stylesheet by component with `@import` layers; run the worker under `wrangler dev` in CI; add a
+Playwright happy path.
 
 ### Problem Statement Alignment — 24/25
 
@@ -179,18 +186,18 @@ mutations to avoid refetching; add a scheduled feed sync; add a k6/autocannon pr
 
 ### Testing — 13/13
 
-Strengths: 269 tests / 941 assertions across unit, integration, API, security, provider-contract, connector,
+Strengths: 285 tests / 978 assertions across unit, integration, API, security, provider-contract, connector, D1-adapter,
 static-asset and accessibility; tests run against the production composition root with in-memory SQLite; deterministic
 clock; negative and edge cases included (empty input, oversized body, wrong CSRF, foreign Origin, cross-incident ids,
 malformed hashes, oversized images, dry weather, all-clear contradiction, encoded path traversal); provider transport
 is tested directly (header key, retry/no-retry, safety block, invalid JSON); connectors are tested for mapping, dedupe,
-failure isolation and disabled behaviour; the smoke script caught a real broken single-origin server and is part of CI;
-98.1% line / 94.2% function coverage across `src/` and `client/`, with the core server modules at 100% lines.
+failure isolation and disabled behaviour; the deployed D1 adapter is tested against a fake binding, including the
+stale-table rebuild; the smoke script caught a real broken single-origin server and is part of CI; 98.1% line / 95.2%
+function coverage across `src/` and `client/`, enforced by a per-area gate on every push and PR.
 
 Weaknesses: no automated browser interaction test (clicking through the console), only component-level axe scans and
-the HTTP smoke journey; client pages are otherwise covered by the build; coverage is reported but not gated (Bun
-enforces per file, so a global floor is not usable here); no load/performance test; the automated Gemini tests use a
-stubbed transport (a live call was verified manually).
+the HTTP smoke journey; client pages are otherwise covered by the build; no load/performance test; the automated Gemini
+tests use a stubbed transport (a live call was verified manually).
 
 Next steps: Playwright happy-path test (sign in → submit → approve → dispatch) in CI; render key pages to catch
 regressions; add a small load profile.
@@ -242,13 +249,14 @@ with a filename-free description and provide a text alternative for each check i
 | Formatting and audit-event names relied on convention | Prettier + `format:check` in CI; shared `AUDIT_EVENTS` map; incident page split into `IncidentFactsCard` and `AuditTrail` | `bun run format:check`, lint, 269 tests |
 | Login throttling was only per IP, and the configured mutation budget was never applied | Added a per-account login budget and a per-operator authenticated mutation budget | `hardening.test.ts` (3 tests) |
 | Verification and intake writes paid avoidable round trips | Evidence checks run concurrently; actions and four audit rows each use one multi-row insert; metrics aggregates run in parallel | Full suite; intake still 100% line-covered |
+| The verification service, composition root and client-IP hand-off had grown into single large units, and coverage was measured but not enforced | Split verification into one module per check plus `rules`/`text`/`deps`; extracted `container.ts`, `http/error-handler.ts`, `http/serve-client.ts`, `http/client-ip.ts` and the pure `buildIntakeTrail`; added `scripts/coverage-gate.ts` (per-area floors over the lcov report) to `test:coverage` and CI, plus D1-adapter, weather-branch and client-IP tests | `bun run test:coverage` → 285 pass, gate passes; lint/typecheck/build clean |
 
 ## 6. Honest summary
 
 95/100 is the defensible estimate; the target was 98+, and this review does not claim it. The five remaining points are
 concentrated in four places: response-side independence and retention (the webhook is opt-in, signal provenance is not
 cryptographically proven, photo/PDF evidence is not retained), deployment-shaped security (no MFA/SSO, in-process
-rate limits, single-node database), measurement (coverage is reported but not gated, no load or browser-interaction
-run), and the missing manual accessibility pass (screen reader and 200%/400% zoom). The AI provider and the live
+rate limits, single-node database), measurement (no load or browser-interaction run), and the missing manual
+accessibility pass (screen reader and 200%/400% zoom). Coverage is no longer one of them: it is gated per area in CI. The AI provider and the live
 signal feeds are no longer among them — they were exercised against the real services, not just stubs. None of the
 remaining gaps is hidden; the strict register in §3.1 ranks them, and each has a concrete next step above.

@@ -43,8 +43,8 @@ jobs:
       - name: Typecheck (strict)
         run: bun run typecheck
 
-      - name: Automated tests with coverage report
-        run: bun test --coverage
+      - name: Automated tests with coverage gate
+        run: bun run test:coverage
 
       - name: Production build
         run: bun run build

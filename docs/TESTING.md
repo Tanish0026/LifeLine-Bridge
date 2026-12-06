@@ -21,7 +21,7 @@ Client and provider suites share one harness (`tests/support.ts`): a single happ
 There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
 with an injected clock and a fetch stub so results are deterministic and offline.
 
-## 2. Inventory (269 tests, 941 assertions)
+## 2. Inventory (285 tests, 978 assertions)
 
 | Suite | Tests | Representative cases |
 |---|---:|---|
@@ -48,6 +48,9 @@ with an injected clock and a fetch stub so results are deterministic and offline
 | `tests/sanitize.test.ts` | 5 | whitespace, control characters/markup, length ceiling, PII redaction, ordinary numbers preserved |
 | `tests/incident-mapper.test.ts` | 7 | row → summary/detail mapping, extraction rebuild for re-analysis, omitted optional coordinates, life-threat boolean, empty JSON arrays |
 | `tests/a11y.test.tsx` | 7 | axe scans of login, intake, intake receipt, queue card, action controls, signal form, verification panel |
+| `tests/weather-check.test.ts` | 8 | fire supported by heat and by wind, calm fire caution, severe-rain structural support, high-wind traffic support, mild-weather caution, not-applicable hazard, provider returns nothing, weather disabled |
+| `tests/d1-adapter.test.ts` | 3 | D1 parameter binding and metadata mapping (the deployed Worker adapter), idempotent migration, pre-intake table shape rebuilt child-before-parent |
+| `tests/client-ip.test.ts` | 4 | trusted address header, spoofed forwarding headers stripped, `unknown` fallback, incoming request left untouched |
 
 ## 3. Results
 
@@ -55,7 +58,8 @@ with an injected clock and a fetch stub so results are deterministic and offline
 bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
-bun test             → 269 pass, 0 fail (23 files, 941 assertions, ~16 s)
+bun test             → 285 pass, 0 fail (26 files, 978 assertions, ~16 s)
+bun run test:coverage→ coverage gate passes (server lines 99.1%, client lines 95.4%, overall 98.1% / 95.2%)
 bun run build        → success (client 194.9 kB JS / 17.6 kB CSS, gzip 61.5 kB / 4.2 kB)
 bun run test:smoke   → SMOKE PASSED (single-origin API + built SPA, cookies, CSRF, audit, cleanup)
 live Gemini call     → engine: gemini, category: flood, 2 people, no fallback note (manual, with a real key)
@@ -65,7 +69,10 @@ live connector sync  → 30 signals inserted (15 GDACS, 15 TfL); a Jakarta flood
 `.github/workflows/ci.yml` runs the audit, lint, typecheck, tests and build on GitHub-hosted runners (Bun pinned to 1.4.2) for every push
 to `main` and every pull request.
 
-Coverage (`bun test --coverage`): **98.1% lines / 94.2% functions** across `src`, `client` and `scripts`. Core server
+Coverage (`bun run test:coverage`): **98.1% lines / 95.2% functions** across `src`, `client` and `scripts`, and the run
+fails if any area drops below its floor (`scripts/coverage-gate.ts` reads the lcov report, because Bun's own threshold is
+per file and cannot express an area floor): `src/server` 96% lines / 93% functions, `src/shared` 97% / 95%, `client` 88%
+/ 80%. Measured: server 99.1% / 97.2%, shared 97.9% / 100%, client 95.4% / 89.8%. Core server
 modules are at or near 100% lines (`intake.ts`, `heuristic.ts`, `extractor.ts`, `prompt.ts`, `session.ts`,
 `validate.ts`, `audit.repository.ts`, `actions.repository.ts`, `security.ts`, `live-signals.ts` at 99.1%, `gemini.ts` at
 100%), `client/lib/api.ts` and `client/components/ui.tsx` are at 100% lines, and the client hooks are at 98–100%

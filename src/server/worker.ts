@@ -1,6 +1,7 @@
+import { createServerContext } from './app';
 import { loadConfig } from './config';
 import { openDatabase } from './db/client';
-import { createServerContext } from './app';
+import { requestWithClientIp } from './http/client-ip';
 // Type-only: erased at build time, so `node:fs` never reaches the Worker bundle.
 import type { AssetsHandler } from './http/static-assets';
 import { logger } from './logger';
@@ -44,12 +45,7 @@ export default {
           APP_ENV: env.APP_ENV ?? 'production',
         } as unknown as Record<string, string | undefined>);
         const db = openDatabase(env.DB);
-        cachedContext = await createServerContext({
-          config,
-          db,
-          fetchImpl: fetch,
-          assets: env.ASSETS,
-        });
+        cachedContext = await createServerContext({ config, db, fetchImpl: fetch, assets: env.ASSETS });
 
         if (config.seedOperator) {
           const result = await cachedContext.auth.ensureOperator(config.seedOperator);
@@ -63,12 +59,6 @@ export default {
       }
     }
 
-    const headers = new Headers(request.headers);
-    headers.set('x-client-ip', request.headers.get('cf-connecting-ip') ?? 'unknown');
-    headers.delete('x-forwarded-for');
-    headers.delete('x-real-ip');
-
-    const newRequest = new Request(request, { headers });
-    return cachedContext.app.fetch(newRequest);
+    return cachedContext.app.fetch(requestWithClientIp(request, request.headers.get('cf-connecting-ip')));
   },
 };
