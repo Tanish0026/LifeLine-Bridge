@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { AuditEntry, IncidentDetail } from '../../src/shared/schemas';
 import { STATUS_LABELS, type IncidentStatus } from '../../src/shared/constants';
 import { api } from '../lib/api';
+import { useMutation } from '../lib/useMutation';
+import { useResource } from '../lib/useResource';
 import { bandTone, verificationTone } from '../lib/badges';
 import { bandLabel, categoryLabel, confidencePercent, formatDateTime, verificationLabel } from '../lib/format';
 import { ActionList } from '../components/ActionList';
@@ -23,104 +25,73 @@ async function fetchIncidentBundle(id: string, signal?: AbortSignal): Promise<In
 }
 
 export function IncidentPage({ id }: { id: string }): ReactElement {
-  const [incident, setIncident] = useState<IncidentDetail | null>(null);
-  const [audit, setAudit] = useState<AuditEntry[]>([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const bundle = useResource((signal) => fetchIncidentBundle(id, signal), id, 'The incident could not be loaded.');
+  const mutation = useMutation();
   const [verifyNote, setVerifyNote] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
 
-  const applyBundle = useCallback((bundle: IncidentBundle) => {
-    setIncident(bundle.incident);
-    setAudit(bundle.audit);
-  }, []);
+  const incident = bundle.data?.incident ?? null;
+  const audit = bundle.data?.audit ?? [];
+  const busy = mutation.busy;
+  const error = mutation.error || bundle.error;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-
-    fetchIncidentBundle(id, controller.signal)
-      .then((bundle) => {
-        if (active) applyBundle(bundle);
-      })
-      .catch((cause: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : 'The incident could not be loaded.');
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [id, applyBundle, reloadKey]);
-
-  const refresh = async (): Promise<void> => {
-    applyBundle(await fetchIncidentBundle(id));
-  };
-
-  // Action decisions are persisted by the server; the page must reload them, or
-  // the card keeps showing "Proposed" after a successful approval.
-  const refreshAfterAction = async (message: string): Promise<void> => {
-    setNotice(message);
-    try {
-      await refresh();
-    } catch {
-      setError('The decision was saved, but the latest state could not be loaded. Reload the page.');
-    }
-  };
-
-  const withBusy = async (key: string, work: () => Promise<void>): Promise<void> => {
-    setBusy(key);
-    setError('');
-    setNotice(null);
-    try {
-      await work();
-      await refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The change could not be saved.');
-    } finally {
-      setBusy(null);
-    }
-  };
+  // Every mutation is persisted by the server; the page must reload the bundle,
+  // or the card keeps showing "Proposed" after a successful approval.
+  const reload = (): void => bundle.reload();
 
   const applyStatus = (next: IncidentStatus): Promise<void> =>
-    withBusy('status', async () => {
-      await api.updateStatus(id, next);
-      setNotice(`Status updated to ${STATUS_LABELS[next]}.`);
-    });
+    mutation
+      .run('status', async () => {
+        await api.updateStatus(id, next);
+        reload();
+        return `Status updated to ${STATUS_LABELS[next]}.`;
+      })
+      .then(() => undefined);
 
   const reanalyse = (): Promise<void> =>
-    withBusy('reanalyse', async () => {
-      const result = await api.reanalyse(id);
-      setIncident(result.incident);
-      setNotice('Verification re-run with the latest signals and live weather.');
-    });
+    mutation
+      .run('reanalyse', async () => {
+        await api.reanalyse(id);
+        reload();
+        return 'Verification re-run with the latest signals and live weather.';
+      })
+      .then(() => undefined);
 
-  const toggleVerification = (): Promise<void> =>
-    withBusy('verify', async () => {
-      if (!incident) return;
-      const nowVerified = incident.verificationStatus !== 'operator_verified';
-      await api.verify(id, nowVerified, verifyNote.trim());
-      setVerifyNote('');
-      setNotice(
-        nowVerified
+  const toggleVerification = (): Promise<void> => {
+    if (!incident) return Promise.resolve();
+    const nowVerified = incident.verificationStatus !== 'operator_verified';
+    return mutation
+      .run('verify', async () => {
+        await api.verify(id, nowVerified, verifyNote.trim());
+        setVerifyNote('');
+        reload();
+        return nowVerified
           ? 'Marked as operator verified. This decision is recorded in the audit trail.'
-          : 'Operator verification removed; the incident returns to system-derived evidence.',
-      );
-    });
+          : 'Operator verification removed; the incident returns to system-derived evidence.';
+      })
+      .then(() => undefined);
+  };
 
-  if (!incident && !error) return <LoadingState label="Loading the incident…" />;
+  const decideAction = (actionId: string, decision: 'approved' | 'blocked', note: string): Promise<void> =>
+    mutation
+      .run('action', async () => {
+        await api.decideAction(id, actionId, decision, note);
+        reload();
+        return `Action ${decision}.`;
+      })
+      .then(() => undefined);
+
+  const completeAction = (actionId: string): Promise<void> =>
+    mutation
+      .run('action', async () => {
+        await api.completeAction(id, actionId);
+        reload();
+        return 'Action marked completed.';
+      })
+      .then(() => undefined);
+
+  if (bundle.loading) return <LoadingState label="Loading the incident…" />;
   if (!incident) {
-    return (
-      <ErrorState
-        message={error || 'Incident not found.'}
-        onRetry={() => {
-          setError('');
-          setReloadKey((key) => key + 1);
-        }}
-      />
-    );
+    return <ErrorState message={error || 'Incident not found.'} onRetry={bundle.reload} />;
   }
 
   return (
@@ -131,9 +102,9 @@ export function IncidentPage({ id }: { id: string }): ReactElement {
         <span aria-current="page">Incident detail</span>
       </nav>
 
-      {notice ? (
+      {mutation.notice ? (
         <Alert tone="success" title="Saved">
-          {notice}
+          {mutation.notice}
         </Alert>
       ) : null}
       {error ? (
@@ -183,17 +154,7 @@ export function IncidentPage({ id }: { id: string }): ReactElement {
             title="Response actions"
             description="Proposed by a deterministic playbook. Approving an action moves the incident to dispatched."
           >
-            <ActionList
-              actions={incident.actions}
-              onDecide={async (actionId, decision, note) => {
-                await api.decideAction(id, actionId, decision, note);
-                await refreshAfterAction(`Action ${decision}.`);
-              }}
-              onComplete={async (actionId) => {
-                await api.completeAction(id, actionId);
-                await refreshAfterAction('Action marked completed.');
-              }}
-            />
+            <ActionList actions={incident.actions} onDecide={decideAction} onComplete={completeAction} />
           </Card>
         </div>
 

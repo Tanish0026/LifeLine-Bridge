@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import type { ActionRecord } from '../../src/shared/schemas';
 import { formatDateTime, titleCase } from '../lib/format';
 import { Badge, Button, Field } from './ui';
@@ -25,8 +25,14 @@ export function ActionList({ actions, onDecide, onComplete }: ActionListProps): 
   const [note, setNote] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A second click in the same tick would otherwise run this handler twice and
+  // its `finally` would clear the busy state while the first request is still in
+  // flight, re-enabling the buttons mid-decision.
+  const inFlight = useRef(false);
 
   const run = async (actionId: string, work: () => Promise<void>): Promise<void> => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusyId(actionId);
     setError(null);
     try {
@@ -36,6 +42,7 @@ export function ActionList({ actions, onDecide, onComplete }: ActionListProps): 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The action could not be updated.');
     } finally {
+      inFlight.current = false;
       setBusyId(null);
     }
   };

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import type { IncidentPage, MetricsResponse } from '../../src/shared/schemas';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+
 import {
   INCIDENT_STATUSES,
   PRIORITY_BANDS,
@@ -9,10 +9,12 @@ import {
 } from '../../src/shared/constants';
 import { api } from '../lib/api';
 import { formatCount } from '../lib/format';
+import { useResource } from '../lib/useResource';
 import { IncidentCard } from '../components/IncidentCard';
 import { Alert, Button, Card, EmptyState, ErrorState, Field, LoadingState, Stat } from '../components/ui';
 
 const PAGE_SIZE = 20;
+const METRICS_KEY = 'queue-metrics';
 
 export function DashboardPage(): ReactElement {
   const [band, setBand] = useState('');
@@ -33,12 +35,14 @@ export function DashboardPage(): ReactElement {
   }, [band, status, category, search, page]);
   const requestKey = params.toString();
 
-  // Loading is derived from the request key rather than toggled inside the
-  // effect, which avoids a second render pass and stale result flashes.
-  const [result, setResult] = useState<{ key: string; page: IncidentPage } | null>(null);
-  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
-  const [metrics, setMetrics] = useState<MetricsResponse | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  // The queue and the summary are two independent resources; each keeps its own
+  // request key so a slow summary never delays the queue it decorates.
+  const queue = useResource(
+    (signal) => api.listIncidents(params, signal),
+    requestKey,
+    'The queue could not be loaded.',
+  );
+  const metrics = useResource(() => api.metrics(), METRICS_KEY, 'Queue metrics could not be loaded.');
 
   // Debounce typing so the queue query runs once per pause, not per keystroke.
   useEffect(() => {
@@ -49,49 +53,16 @@ export function DashboardPage(): ReactElement {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
+  const loading = queue.loading;
+  const error = queue.error;
+  // A failed refresh replaces the rows with the error state, as before.
+  const data = error ? null : queue.data;
+  const summary = metrics.data;
 
-    api
-      .listIncidents(params, controller.signal)
-      .then((pageResult) => {
-        if (active) setResult({ key: requestKey, page: pageResult });
-      })
-      .catch((cause: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        setFailure({
-          key: requestKey,
-          message: cause instanceof Error ? cause.message : 'The queue could not be loaded.',
-        });
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [params, requestKey, reloadKey]);
-
-  useEffect(() => {
-    let active = true;
-    api
-      .metrics()
-      .then((value) => {
-        if (active) setMetrics(value);
-      })
-      .catch(() => {
-        /* Metrics are supplementary; the queue error state already covers outages. */
-      });
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
-
-  const loading = result?.key !== requestKey;
-  const error = failure?.key === requestKey ? failure.message : '';
-  const data = !loading && !error ? (result?.page ?? null) : null;
-
-  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const reload = (): void => {
+    queue.reload();
+    metrics.reload();
+  };
   const filtersActive = useMemo(() => Boolean(band || status || category || search), [band, status, category, search]);
 
   const resetFilters = (): void => {
@@ -121,28 +92,28 @@ export function DashboardPage(): ReactElement {
         </div>
       </header>
 
-      {metrics ? (
+      {summary ? (
         <section aria-label="Queue summary" className="metrics-grid">
           <Stat
             label="Open incidents"
-            value={formatCount(metrics.openIncidents)}
+            value={formatCount(summary.openIncidents)}
             hint="New, acknowledged or dispatched"
           />
-          <Stat label="Immediate (S1)" value={formatCount(metrics.byBand.S1)} hint="Needs action within minutes" />
+          <Stat label="Immediate (S1)" value={formatCount(summary.byBand.S1)} hint="Needs action within minutes" />
           <Stat
             label="Actions awaiting approval"
-            value={formatCount(metrics.pendingActions)}
+            value={formatCount(summary.pendingActions)}
             hint="Nothing is dispatched automatically"
           />
           <Stat
             label="Corroborated share"
-            value={`${Math.round(metrics.verifiedShare * 100)}%`}
-            hint={`${formatCount(metrics.activeSignals)} signals in the last 24 h`}
+            value={`${Math.round(summary.verifiedShare * 100)}%`}
+            hint={`${formatCount(summary.activeSignals)} signals in the last 24 h`}
           />
         </section>
       ) : null}
 
-      {metrics && !metrics.engine.geminiConfigured ? (
+      {summary && !summary.engine.geminiConfigured ? (
         <Alert tone="warning" title="Rule-based extraction is active">
           No <code>GEMINI_API_KEY</code> is configured, so reports are parsed by the deterministic offline extractor and
           each incident is labelled accordingly. Add a key to enable Gemini extraction; the verification and priority

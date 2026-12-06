@@ -77,8 +77,8 @@ describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
             priorityScore: 89,
             verificationStatus: 'corroborated',
             confidence: 0.82,
-            engine: 'gemini',
-            engineNote: null,
+            engine: 'heuristic',
+            engineNote: 'Gemini was unavailable, so the offline extractor parsed this report.',
             checks: [
               { id: 'completeness', label: 'Report completeness', outcome: 'pass', detail: 'All key facts stated.' },
               {
@@ -93,7 +93,7 @@ describe('accessibility (axe-core WCAG 2.2 AA scan)', () => {
             actions: [{ title: 'Request water rescue', ownerRole: 'Field operations', timeframe: 'Within 15 minutes' }],
             duplicateSuspected: true,
           }}
-          signedIn={false}
+          signedIn
           onReset={() => undefined}
         />
       </main>,
