@@ -20,7 +20,7 @@ interface IncidentBundle {
 }
 
 async function fetchIncidentBundle(id: string, signal?: AbortSignal): Promise<IncidentBundle> {
-  const [incidentResult, auditResult] = await Promise.all([api.getIncident(id, signal), api.audit(id)]);
+  const [incidentResult, auditResult] = await Promise.all([api.getIncident(id, signal), api.audit(id, signal)]);
   return { incident: incidentResult.incident, audit: auditResult.items };
 }
 

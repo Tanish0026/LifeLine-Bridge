@@ -20,19 +20,30 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
-/** `ref` is forwarded so callers can move focus to a button they just revealed. */
+/**
+ * `ref` is forwarded so callers can move focus to a button they just revealed.
+ *
+ * A busy button is `aria-disabled`, not `disabled`: disabling the element that
+ * has focus drops the keyboard user onto <body> mid-request, and the control is
+ * usually replaced when the request finishes. Activation is suppressed while
+ * busy instead, exactly like the pagination controls.
+ */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', busy = false, children, className = '', ...props },
+  { variant = 'secondary', busy = false, children, className = '', onClick, ...props },
   ref,
 ) {
+  const ariaDisabled = busy || props['aria-disabled'] === true || props['aria-disabled'] === 'true';
   return (
     <button
+      {...props}
       ref={ref}
-      type="button"
+      // Callers may need a real submit button; default to type="button".
+      type={props.type ?? 'button'}
       className={`btn btn--${variant} ${className}`.trim()}
       aria-busy={busy || undefined}
-      disabled={props.disabled || busy}
-      {...props}
+      aria-disabled={ariaDisabled || undefined}
+      disabled={props.disabled}
+      onClick={busy ? undefined : onClick}
     >
       {busy ? <span className="spinner spinner--inline" aria-hidden="true" /> : null}
       <span>{children}</span>

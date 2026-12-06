@@ -96,7 +96,7 @@ export const api = {
     apiRequest<AuthSessionResponse>('/auth/login', { method: 'POST', body: { email, password } }),
   logout: () => apiRequest<{ ok: true }>('/auth/logout', { method: 'POST' }),
   me: () => apiRequest<AuthSessionResponse>('/auth/me'),
-  metrics: () => apiRequest<MetricsResponse>('/metrics'),
+  metrics: (signal?: AbortSignal) => apiRequest<MetricsResponse>('/metrics', signal ? { signal } : {}),
   listIncidents: (params: URLSearchParams, signal?: AbortSignal) =>
     apiRequest<IncidentPage>(`/incidents?${params.toString()}`, signal ? { signal } : {}),
   getIncident: (id: string, signal?: AbortSignal) =>
@@ -113,7 +113,11 @@ export const api = {
     }),
   reanalyse: (id: string) =>
     apiRequest<{ incident: IncidentDetail }>(`/incidents/${encodeURIComponent(id)}/reanalyse`, { method: 'POST' }),
-  audit: (id: string) => apiRequest<{ items: AuditEntry[] }>(`/incidents/${encodeURIComponent(id)}/audit?limit=100`),
+  audit: (id: string, signal?: AbortSignal) =>
+    apiRequest<{ items: AuditEntry[] }>(
+      `/incidents/${encodeURIComponent(id)}/audit?limit=100`,
+      signal ? { signal } : {},
+    ),
   decideAction: (incidentId: string, actionId: string, decision: 'approved' | 'blocked', note: string) =>
     apiRequest<{ action: ActionRecord }>(
       `/incidents/${encodeURIComponent(incidentId)}/actions/${encodeURIComponent(actionId)}/decision`,

@@ -678,6 +678,22 @@ describe('photo intake', () => {
     expect(response.status).toBe(422);
     expect((await json<{ error: { code: string } }>(response)).error.code).toBe('invalid_photo');
   });
+
+  test('a structurally invalid base64 payload is a validation error, not a crash', async () => {
+    const { context } = await harness();
+    // Passes the schema's alphabet and length rules but cannot decode: padding
+    // is not where base64 allows it, which makes `atob` throw.
+    const response = await request(context, '/api/incidents', {
+      body: {
+        text: '',
+        sourceType: 'photo',
+        language: 'en',
+        photo: { mimeType: 'image/png', dataBase64: '='.repeat(64) },
+      },
+    });
+    expect(response.status).toBe(422);
+    expect((await json<{ error: { code: string } }>(response)).error.code).toBe('invalid_photo');
+  });
 });
 
 describe('provider integration failures', () => {

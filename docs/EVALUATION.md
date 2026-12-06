@@ -48,7 +48,7 @@ Decided before implementation, derived only from the problem statement.
 | 9 | Persistence + audit | Nothing lost between requests; reconstruct decisions | SQLite schema with indexes; append-only `audit_log`; four entries per intake | `db/schema.sql`, `db/audit.repository.ts` | `api.test.ts` (audit trail assertions), `security.test.ts` | Restarting the server preserves incidents |
 | 10 | Security/privacy | Protect people reporting emergencies | PBKDF2-SHA256, server-side sessions, CSRF + Origin, parameterised SQL, sanitisation, PII redaction, upload sniffing, per-address/per-account/per-operator rate limits, CSP | see [SECURITY.md](SECURITY.md) | `security.test.ts`, `hardening.test.ts`, `api.test.ts` | 21 security tests + header checks in smoke |
 | 11 | Accessible UI | Usable with keyboard/screen reader/mobile | Semantic landmarks, labelled controls, focus rings, 44 px targets, text+colour status, reduced motion, responsive breakpoints | `client/**`, `client/styles/**` | `a11y.test.tsx` (8 axe scans) | Zero axe violations at any impact, not only serious/critical |
-| 12 | Tests + docs | Verifiable by another engineer | 310 automated tests, a browser journey, a workerd runtime check, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `e2e/**`, `docs/**`, `scripts/smoke.ts`, `scripts/worker-check.ts` | `bun test`, `bun run test:smoke`, `bun run test:e2e`, `bun run test:worker` | 310 pass / 0 fail; SMOKE PASSED; E2E passed; WORKER RUNTIME CHECK PASSED |
+| 12 | Tests + docs | Verifiable by another engineer | 311 automated tests, a browser journey, a workerd runtime check, live smoke script, README, architecture, API, security, testing, deployment docs | `tests/**`, `e2e/**`, `docs/**`, `scripts/smoke.ts`, `scripts/worker-check.ts` | `bun test`, `bun run test:smoke`, `bun run test:e2e`, `bun run test:worker` | 311 pass / 0 fail; SMOKE PASSED; E2E passed; WORKER RUNTIME CHECK PASSED |
 
 ## 3. Alignment audit: what is *not* claimed
 
@@ -88,12 +88,12 @@ needs a receiving endpoint). G8 remains a deployment concern rather than a proto
 
 | Parameter | Weight | Score | Justification |
 |---|---:|---:|---|
-| Code Quality | 25 | **24** | Clean layering, strict TS, Prettier + ESLint at zero warnings, full CI, shared audit vocabulary, coverage gated per area, no module above 343 lines, shared resource/mutation hooks, 12-module stylesheet; domain-heavy schemas and connector modules are still large |
+| Code Quality | 25 | **24** | Clean layering, strict TS, Prettier + ESLint at zero warnings, full CI, shared audit vocabulary, coverage gated per area, no module above 343 lines, shared resource/mutation hooks, 12-module stylesheet, no dead branches left in the extractor; domain-heavy schemas and connector modules are still large |
 | Problem Statement Alignment | 25 | **24** | End-to-end pipeline is real, live traffic/news now corroborate reports, approved actions can leave the system; photo evidence is not retained, signal independence is not enforced, uploads are single-artefact |
 | Security | 15 | **14** | Strong auth/CSRF/SQL/XSS posture, PBKDF2 with constant-time checks, per-address + per-account + per-operator limits, dependency audit in CI; no MFA/SSO, in-process limiter, single-node database |
 | Efficiency | 12 | **11** | Concurrent evidence checks, batched writes, parallel aggregates, indexes, caching, small bundle; mutations still refetch, no load test, weather adds up to 4 s on intake |
-| Testing | 13 | **13** | 310 tests/1,061 assertions, 98.3% lines / 95.2% functions behind a per-area coverage gate, DOM tests for both data pages, a real Playwright journey from intake to approved action, the deployed bundle checked on workerd with D1 and ASSETS, provider/connector/D1-adapter contracts, smoke journey in CI, live Gemini and live feeds exercised; one browser engine only |
-| Accessibility | 10 | **9** | Axe-clean components, route focus + document titles, labelled/associated errors, keyboard/reduced-motion work; no manual screen-reader/zoom pass |
+| Testing | 13 | **13** | 311 tests/1,065 assertions, 98.3% lines / 95.2% functions behind a per-area coverage gate, DOM tests for both data pages, a real Playwright journey from intake to approved action, the deployed bundle checked on workerd with D1 and ASSETS, provider/connector/D1-adapter contracts, smoke journey in CI, live Gemini and live feeds exercised; one browser engine only |
+| Accessibility | 10 | **9** | Axe-clean components, route focus + document titles, labelled/associated errors, keyboard/reduced-motion work, busy controls stay focusable (aria-disabled instead of disabled); no manual screen-reader/zoom pass |
 | **Total** | **100** | **95** | |
 
 ### Code Quality — 24/25
@@ -104,7 +104,7 @@ in the project); **ESLint 9 flat config with type-aware rules, React hooks and j
   every push and PR; one-way dependencies
 (`routes → services → db/ai → shared`); single responsibility per module; validated central configuration with no
 `process.env` reads elsewhere; parameterised SQL; no dead exports after a deliberate sweep; meaningful comments only on
-non-obvious rules; 310 tests in ~19 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
+non-obvious rules; 311 tests in ~19 s; no ORM or framework magic. **Prettier is configured and enforced in CI**, the
 incident page was split into `IncidentFactsCard`, `TriageCard`, `FactorList` and `AuditTrail`, the signal page was split
 into `SignalForm` and `SignalList` (page down to 143 lines), and audit event names now come from the shared
 `AUDIT_EVENTS` map instead of repeated string literals. The 1,428-line stylesheet is now an entry point that imports
@@ -193,7 +193,7 @@ mutations to avoid refetching; add a scheduled feed sync; add a k6/autocannon pr
 
 ### Testing — 13/13
 
-Strengths: 310 tests / 1,061 assertions across unit, integration, API, security, provider-contract, connector,
+Strengths: 311 tests / 1,065 assertions across unit, integration, API, security, provider-contract, connector,
 D1-adapter, DOM page, static-asset and accessibility (axe scans fail on any impact level, and focus behaviour of the
 triage confirmation is asserted directly) plus a Playwright journey that files a public report, signs in, approves an
 action and verifies the decision through the API; tests run against the production composition root with in-memory SQLite; deterministic
@@ -253,6 +253,7 @@ with a filename-free description and provide a text alternative for each check i
 | The production CSP (`img-src 'self' data:`) blocked the local photo preview's `blob:` URL | Added `blob:` to `img-src`; test asserts the directive while framing/plugins stay blocked | Live: a PNG blob now loads under the served CSP after reload; regression test retained |
 | A bedridden flood victim was ranked S4 / Medical / Unverified | Expanded life-threat lexicon (bedridden, immobile, oxygen, dialysis, cannot move/evacuate), mobility under disability, hazard-category tie-break | New heuristic tests; live bedridden flood report ranked **S2 / Flood / Corroborated** |
 | Smoke runs left “Smoke test: …” incidents cluttering the queue | Smoke deletes its loopback-created incident and audit rows in a final cleanup step | Live smoke: `SMOKE PASSED`, incident count unchanged at 4 |
+| A busy control was `disabled`, so approving an action dropped keyboard focus to `<body>` mid-request; the summary and audit reads ignored the abort signal; a structurally invalid base64 payload threw inside `atob` and surfaced as a 500 | Buttons now use `aria-disabled` with activation suppressed while busy (`type` still forwarded, so form submits keep working); `metrics`/`audit` accept the resource signal so unmount aborts them; `validatePhoto` maps an undecodable payload to `422 invalid_photo`; removed an unreachable severity branch; added 1 API regression test and 2 DOM assertions for the new contract | `bun test` → 311 pass; lint/typecheck/format clean; E2E passed; WORKER RUNTIME CHECK PASSED; client bundle 195.46 → 195.62 kB |
 | The bridge ended at the database; the audit status said `dispatched` with no outbound hand-off | Opt-in `DISPATCH_WEBHOOK_URL` with HMAC-SHA256, 3 s timeout, no retries, `dispatch.sent`/`dispatch.failed`, failure never blocks approval | 6 unit tests + 3 API tests (signed payload, 503 still 200, disabled sends nothing) |
 | README claimed Gemini was never exercised live; CI omitted audit | Corrected both, added audit to CI | README, `.github/workflows/ci.yml` |
 | Traffic/news were operator-entered, so verification could rest on the same person's claims (G4) | Added keyless GDACS + TfL connectors with sanitisation, authority attribution, per-feed failure isolation and URL dedupe | Live sync inserted 30 signals; Jakarta report → `corroborated` by GDACS; second sync inserted 0; 8 connector tests |

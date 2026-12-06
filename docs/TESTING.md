@@ -21,13 +21,13 @@ Client and provider suites share one harness (`tests/support.ts`): a single happ
 There is no mocking of the database or of HTTP: API tests exercise the same `createServerContext` graph as production,
 with an injected clock and a fetch stub so results are deterministic and offline.
 
-## 2. Inventory (310 tests, 1061 assertions)
+## 2. Inventory (311 tests, 1065 assertions)
 
 | Suite | Tests | Representative cases |
 |---|---:|---|
 | `tests/api.test.ts` | 31 | auth/401/403, CSRF, foreign origin, intake validation, markup neutralisation, corroboration end-to-end, pagination, filtering, SQL-injection attempt, metrics, approve → dispatch, cross-incident IDOR, operator verification, signals auth, rate limiting, oversized body, generic 500, bare `/api` JSON 404 |
 | `tests/verification.test.ts` | 16 | area token matching, completeness pass/warn/fail, photo-only report stays unverified, unverified without independent source, signal corroboration, live rainfall pass, dry-weather caution, all-clear contradiction, duplicate severity warning, unavailable weather, confidence/status derivation, only explicit counter-evidence is conflicting |
-| `tests/api-edge.test.ts` | 34 | malformed bodies, generic 500 that leaks no internals, login throttling, re-analysis, action completion and blocking, photo intake (PNG/WebP/mismatch), provider outages (Gemini and weather), corrupt JSON columns, pagination/audit/signal boundaries, duplicate detection, metrics windows |
+| `tests/api-edge.test.ts` | 35 | malformed bodies, generic 500 that leaks no internals, login throttling, re-analysis, action completion and blocking, photo intake (PNG/WebP/mismatch/structurally invalid base64), provider outages (Gemini and weather), corrupt JSON columns, pagination/audit/signal boundaries, duplicate detection, metrics windows |
 | `tests/auth-service.test.ts` | 9 | bootstrap idempotency and email normalisation, distinct session tokens, expiry boundary, revocation, expired-session purge |
 | `tests/config.test.ts` | 19 | environment defaults, production cookie/HSTS config, boolean/port/rate-limit/seed/origin parsing, invalid values fail fast, log-level validation |
 | `tests/db.test.ts` | 12 | idempotent migration, schema tables, reset, foreign keys, unique emails, JSON degradation, LIKE escaping, repository metrics and ordering, audit integrity tolerance |
@@ -59,7 +59,7 @@ with an injected clock and a fetch stub so results are deterministic and offline
 bun run format:check → All matched files use Prettier code style
 bun run lint         → 0 errors, 0 warnings (--max-warnings=0)
 bun run typecheck    → 0 errors
-bun test             → 310 pass, 0 fail (27 files, 1,061 assertions, ~19 s)
+bun test             → 311 pass, 0 fail (27 files, 1,065 assertions, ~19 s)
 bun run test:coverage→ coverage gate passes (server 99.1%, client 96.9%, overall 98.3% / 95.2%)
 bun run test:e2e     → 1 passed (Chromium, ~3 s of test time)
 bun run test:worker  → WORKER RUNTIME CHECK PASSED (workerd, D1, env.ASSETS)

@@ -42,7 +42,8 @@ function inferSeverity(text: string, lifeThreat: boolean, peopleAffected: number
   if (/\b(minor|small|slight|no one hurt|nobody hurt)\b/i.test(text)) return 'low';
   if (peopleAffected !== null && peopleAffected >= 20) return 'high';
   if (/\b(urgent|severe|large|major|many people|whole (?:street|village|building))\b/i.test(text)) return 'high';
-  if (/\b(smoke|rising|spreading|blocked|no water|no power|stranded)\b/i.test(text)) return 'moderate';
+  // No escalation evidence: moderate is the conservative floor for a report
+  // that has not been verified yet.
   return 'moderate';
 }
 

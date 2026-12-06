@@ -651,7 +651,10 @@ describe('IncidentPage', () => {
     expect(decisionCalls).toBe(1);
     const busy = buttonByText(container, 'Approve action');
     expect(busy.getAttribute('aria-busy')).toBe('true');
-    expect(busy.disabled).toBe(true);
+    expect(busy.getAttribute('aria-disabled')).toBe('true');
+    // The control stays focusable during the request so keyboard focus is not
+    // dropped to <body>; activation is suppressed instead of disabling it.
+    expect(busy.disabled).toBe(false);
 
     await act(async () => {
       release?.(json({ action: makeAction({ status: 'approved' }) }));

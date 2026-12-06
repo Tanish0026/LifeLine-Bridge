@@ -47,7 +47,15 @@ export function validatePhoto(payload: { mimeType: string; dataBase64: string })
   }
 
   const normalized = payload.dataBase64.replace(/\s+/g, '');
-  const binary = atob(normalized);
+  // The schema constrains the alphabet, not the structure: `=` in the wrong
+  // position (or a truncated quantum) still makes `atob` throw. An untrusted
+  // upload must become a 422, never an unhandled 500.
+  let binary: string;
+  try {
+    binary = atob(normalized);
+  } catch {
+    throw new AppError(422, 'invalid_photo', 'The image could not be decoded');
+  }
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   if (bytes.byteLength === 0) {

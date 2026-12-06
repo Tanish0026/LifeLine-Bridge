@@ -9,14 +9,17 @@ import { Alert, Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState
  */
 
 describe('UI primitives', () => {
-  test('a busy button is disabled and announces its busy state', () => {
+  test('a busy button announces its state, refuses activation and keeps focus', () => {
     const busy = renderToStaticMarkup(
       <Button variant="primary" busy>
         Saving
       </Button>,
     );
     expect(busy).toContain('aria-busy="true"');
-    expect(busy).toContain('disabled');
+    // aria-disabled rather than disabled: the focused control must not be
+    // removed from the tab order while a request is in flight.
+    expect(busy).toContain('aria-disabled="true"');
+    expect(busy).not.toMatch(/\sdisabled(=|\s|>)/);
     expect(busy).toContain('class="btn btn--primary');
     expect(busy).toContain('spinner');
     expect(busy).toContain('aria-hidden="true"');

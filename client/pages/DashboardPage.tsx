@@ -42,7 +42,9 @@ export function DashboardPage(): ReactElement {
     requestKey,
     'The queue could not be loaded.',
   );
-  const metrics = useResource(() => api.metrics(), METRICS_KEY, 'Queue metrics could not be loaded.');
+  // The summary is aborted with the page too: a stray response must not write
+  // state after unmount.
+  const metrics = useResource((signal) => api.metrics(signal), METRICS_KEY, 'Queue metrics could not be loaded.');
 
   // Debounce typing so the queue query runs once per pause, not per keystroke.
   useEffect(() => {

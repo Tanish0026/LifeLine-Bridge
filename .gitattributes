@@ -1,0 +1,2 @@
+# Keep line endings identical in CI and on Windows checkouts.
+* text=auto eol=lf

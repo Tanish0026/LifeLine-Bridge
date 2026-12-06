@@ -133,7 +133,7 @@ changes, verification decisions and action decisions with actor, timestamp and d
 | Cross-incident action access refused | `tests/api.test.ts` |
 | SQL injection attempt is inert | `tests/api.test.ts` |
 | Markup neutralised before storage | `tests/api.test.ts`, `tests/sanitize.test.ts` |
-| Image sniffing, size limits, MIME allow-list | `tests/security.test.ts` |
+| Image sniffing, size limits, MIME allow-list, structurally invalid base64 is a 422 | `tests/security.test.ts`, `tests/api-edge.test.ts` |
 | Security headers, no-store, generic 500s | `tests/api.test.ts`, `scripts/smoke.ts` |
 | Prompt-injection instruction present; sanitised provider input | `tests/extractor.test.ts` |
 | Password work factor encoded and bounded; legacy hashes verify | `tests/security.test.ts` |
@@ -196,6 +196,7 @@ and dependencies. Verified findings and their disposition:
 | Login throttling and mutation budgets did not cover a distributed or compromised-session attacker | Per-account login limiter added alongside the per-address one; the configured per-operator mutation limiter is now applied to every authenticated write route |
 | Database file inherited the process umask | Owner-only (`0600`) on POSIX |
 | CI never looked at dependency advisories | `bun audit` step added (fails the build) |
+| Base64 that satisfied the schema alphabet but could not decode reached `atob` and produced a 500 | Decoding is wrapped; an undecodable upload is `422 invalid_photo`, with a regression test |
 
 No SQL injection, IDOR, CSRF, path-traversal or secret-leak finding was reproducible: SQL is fully parameterised,
 object access is checked against the owning incident, mutations require CSRF + Origin, static serving resolves and
